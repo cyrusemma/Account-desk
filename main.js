@@ -1,5 +1,5 @@
 // Account Desk: one window, one isolated browser session per Claude account.
-const { app, BaseWindow, WebContentsView, Menu, ipcMain, session, dialog } = require('electron');
+const { app, BaseWindow, WebContentsView, Menu, ipcMain, session, shell, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
@@ -37,7 +37,48 @@ function save() {
 const acc = id => state.accounts.find(a => a.id === id);
 const sessionFor = id => session.fromPartition('persist:' + id);
 
-const prefs = id => ({ session: sessionFor(id), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: true });
+const prepared = new Set();
+function prepare(id) {
+  const s = sessionFor(id);
+  if (prepared.has(id)) return s;
+  prepared.add(id);
+  const ok = new Set(['notifications', 'clipboard-sanitized-write', 'fullscreen', 'media']);
+  const from = u => isClaude(u, HOME);
+  s.setPermissionRequestHandler((wc, perm, cb, d) => cb(ok.has(perm) && from(d.securityOrigin || d.requestingUrl || wc.getURL())));
+  s.setPermissionCheckHandler((wc, perm, origin) => ok.has(perm) && from(origin));
+  return s;
+}
+const prefs = id => ({ session: prepare(id), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: true });
+
+function guard(wc, id) {
+  // Sign-in and connector pop-ups stay in this account's session; ordinary links go to the normal browser.
+  wc.setWindowOpenHandler(({ url, disposition }) => {
+    if (isClaude(url, HOME) || (disposition === 'new-window' && (isWeb(url) || url === 'about:blank')))
+      return { action: 'allow', overrideBrowserWindowOptions: { width: 1000, height: 760, autoHideMenuBar: true, webPreferences: prefs(id) } };
+    if (isWeb(url) || /^mailto:/i.test(url)) shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  wc.on('did-create-window', w => {
+    guard(w.webContents, id);
+    // Pop-ups have no address bar, so the title always says whose they are and which site they show.
+    const title = () => { let h = ''; try { h = new URL(w.webContents.getURL()).host; } catch {} w.setTitle(nameOf(id) + (h ? ' | ' + h : '')); };
+    w.on('page-title-updated', e => { e.preventDefault(); title(); });
+    w.webContents.on('did-navigate', title);
+  });
+  const nav = (e, url) => { if (!isWeb(url) && !isClaude(url, HOME)) e.preventDefault(); };
+  wc.on('will-navigate', nav);
+  wc.on('will-redirect', nav);
+  wc.on('context-menu', (_e, p) => {
+    const t = [];
+    for (const w of p.dictionarySuggestions || []) t.push({ label: w, click: () => wc.replaceMisspelling(w) });
+    if (t.length) t.push({ type: 'separator' });
+    if (p.isEditable) t.push({ role: 'cut' });
+    if (p.isEditable || p.selectionText) t.push({ role: 'copy' });
+    if (p.isEditable) t.push({ role: 'paste' });
+    if (isWeb(p.linkURL)) t.push({ label: 'Copy link', click: () => require('electron').clipboard.writeText(p.linkURL) });
+    if (t.length) Menu.buildFromTemplate(t).popup();
+  });
+}
 
 function push() {
   if (!ui || ui.webContents.isDestroyed()) return;
@@ -61,6 +102,7 @@ function go(id, url) {
     views.set(id, v);
     win.contentView.addChildView(v);
     const wc = v.webContents;
+    guard(wc, id);
     wc.on('did-start-loading', push);
     wc.on('did-stop-loading', push);
     wc.on('did-fail-load', (_e, code, desc, _u, main) => { if (main && code !== -3) { v.failed = desc || 'Page did not load'; layout(); push(); } });
