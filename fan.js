@@ -31,7 +31,7 @@ function build() {
     bubble(spots[2], 'Settings', icon(ICONS.gear), () => desk.settings()),
     ...s.accounts.map((a, i) => {
       const b = bubble(spots[i + 3], a.label, a.badge || [...a.label][0].toUpperCase(), () => desk.go(a.id), a.color), f = b.e.querySelector('.f');
-      if (a.icon) { const g = el('img'); g.src = a.icon; g.alt = ''; f.append(g); }
+      if (a.icon) f.append(logo(a.icon));
       if (s.look.buddy) { b.eyes = el('span', 'e'); b.eyes.append(el('i'), el('i')); f.append(b.eyes); }
       b.e.setAttribute('aria-label', `${a.label}, ${a.kind}`); b.e.dataset.id = a.id; b.e.prepend(ring());
       if (!s.dash && a.id === s.active) b.e.setAttribute('aria-current', 'true'); else b.hold = true;

@@ -20,24 +20,28 @@ const CLIPS = 60, PANEL = 320;
 const cleanClips = list => (Array.isArray(list) ? list : []).filter(c => typeof c?.text === 'string' && c.text.trim() && /^[a-z0-9]{1,40}$/.test(c.id || '')).slice(0, CLIPS)
   .map(c => ({ id: c.id, text: c.text.slice(0, 200000), at: Number(c.at) || 0, account: String(c.account || '').slice(0, 40), label: String(c.label || '').slice(0, 80), kind: String(c.kind || '').slice(0, 80), color: readable(c.color) || '#d8d2c8', title: String(c.title || '').slice(0, 120), url: isWeb(c.url) ? c.url.slice(0, 500) : '' }));
 const SWITCH = ['dust', 'pixels', 'fade', 'glide', 'none'];
-const cleanLook = l => ({ tint: readable(l?.tint), swoosh: SWITCH.includes(l?.swoosh) ? l.swoosh : 'dust', rest: l?.rest !== false, resume: l?.resume === true, hints: l?.hints !== false, clips: ['ask', 'auto', 'off'].includes(l?.clips) ? l.clips : 'ask', theme: Object.hasOwn(THEMES, l?.theme) ? l.theme : 'bold', motion: l?.motion !== false, buddy: l?.buddy !== false });
+const cleanLook = l => ({ tint: readable(l?.tint), clear: l?.clear === true, swoosh: SWITCH.includes(l?.swoosh) ? l.swoosh : 'dust', rest: l?.rest !== false, resume: l?.resume === true, hints: l?.hints !== false, clips: ['ask', 'auto', 'off'].includes(l?.clips) ? l.clips : 'ask', theme: Object.hasOwn(THEMES, l?.theme) ? l.theme : 'bold', motion: l?.motion !== false, buddy: l?.buddy !== false });
 const parse = u => { try { return new URL(u); } catch { return null; } };
 const isWeb = u => parse(u)?.protocol === 'https:';
 // Everything the app knows about a service lives here. To add another one, add a block.
 // links: which side menu links are chats, coding sessions and projects, for the dashboard.
+// live: how to spot the messages in an open chat (said) and which of them are yours (mine), for the line under each account.
 // who: the site's own addresses that say who is signed in. They are not official APIs and may change.
 const SERVICES = {
   claude: {
     name: 'Claude', home: 'https://claude.ai/', host: 'claude.ai', code: 'Claude Code', who: ['/api/account', '/api/bootstrap'],
+    live: { said: '[data-testid="user-message"],.font-claude-response,.font-claude-message', mine: '[data-testid="user-message"]', busy: '[data-is-streaming="true"]' },
     links: { chat: /^\/chat\/[\w-]{6,}\/?$/, code: /^\/code\/[\w-]{6,}\/?$/, project: /^\/project\/[\w-]{6,}\/?$/ },
   },
   chatgpt: {
     name: 'ChatGPT', home: 'https://chatgpt.com/', host: 'chatgpt.com', code: 'Codex', who: ['/api/auth/session'],
+    live: { said: '[data-message-author-role=user],[data-message-author-role=assistant]', mine: '[data-message-author-role=user]', busy: '[data-testid="stop-button"]' },
     links: { chat: /^(\/g\/[\w-]+)?\/c\/[\w-]{6,}\/?$/, code: /^\/codex\/tasks\/[\w-]{6,}\/?$/, project: /^\/g\/g-p-[\w-]+(\/project)?\/?$/ },
   },
   gemini: {
     // Gemini has no address that says who is signed in, so the name comes from the label on the profile picture.
     name: 'Gemini', home: 'https://gemini.google.com/app', host: 'gemini.google.com', code: '', who: [], face: 'a[aria-label*="@"],button[aria-label*="@"]',
+    live: { said: 'user-query,message-content', mine: 'user-query', busy: '' },
     menu: 'bard-sidenav a[href],conversations-list a[href],[role=navigation] a[href]',
     links: { chat: /^\/(u\/\d+\/)?(app|gem\/[\w-]+)\/[0-9a-f]{8,}\/?$/, code: /^$/, project: /^\/(u\/\d+\/)?gem\/[\w-]{4,}\/?$/ },
   },
@@ -110,8 +114,8 @@ function findWho(o, depth = 0) {
 }
 const label = (a, i) => a.name || a.who || a.email || hostOf(a.site) || (i > 0 ? 'New account' : 'My account');
 // The sidebar can be pulled to any width; pulled small enough, it snaps to icons only.
-const WIDE = 264, NARROW = 64, MAX = 440, SNAP = 170;
-const cleanWidth = w => Number.isFinite(w) && w >= SNAP ? Math.min(MAX, Math.round(w)) : WIDE;
+const WIDE = 264, NARROW = 64, MAX = 440, SNAP = 200;
+const cleanWidth = w => Number.isFinite(w) && w >= 120 ? Math.max(SNAP, Math.min(MAX, Math.round(w))) : WIDE;
 // Applies a new order, ignoring unknown ids and keeping any account that was left out.
 function reorder(accounts, ids) {
   const want = [...new Set(Array.isArray(ids) ? ids : [])].map(id => accounts.find(a => a.id === id)).filter(Boolean);
@@ -137,4 +141,15 @@ function fanSpots(services, w, h) {
   const reach = r + 56, k = Math.min(1, w / (reach + 40), h / (reach + 34)), fit = v => Math.round(v * k * 10) / 10;
   return { spots: spots.map(p => ({ x: fit(p.x), y: fit(p.y), d: fit(p.d) })), reach: Math.round(reach * k), width: Math.round((reach + 40) * k), height: Math.round((reach + 34) * k) };
 }
-module.exports = { cleanClips, tidyTitle, PANEL, readable, hostOf, cleanSite, cleanLast, fanSpots, THEMES, cleanLook, cleanBrief, mergeBrief, NARROW, SNAP, cleanWidth, reorder, grouped, PATTERNS, findWho, label, COLORS, isWeb, SERVICES, belongs, cleanIcon, cleanAccount };
+// What one look at an open chat says, compared with the look before. "done" means an answer finished while you were elsewhere.
+// Two quiet looks in a row are needed, because a page can pause for a moment between two parts of an answer.
+function nextLive(old, now, watching) {
+  const was = old || { busy: false, done: false, quiet: 0, text: '', mine: false, url: '' };
+  const text = String(now.text || '').replace(/\s+/g, ' ').trim().slice(0, 160), url = String(now.url || '');
+  if (now.busy) return { ...was, busy: true, done: false, quiet: 0, url };
+  if (was.busy && was.quiet < 1) return { ...was, quiet: was.quiet + 1 };
+  // Leaving for another chat stops the writing too, but that is not an answer. A brand new chat gets its address while it is written.
+  const same = was.url === url || !/[\w-]{8,}\/?$/.test(was.url);
+  return { busy: false, done: !watching && (was.done || (was.busy && same)), quiet: 0, text, mine: !!now.mine, url };
+}
+module.exports = { nextLive, cleanClips, tidyTitle, PANEL, readable, hostOf, cleanSite, cleanLast, fanSpots, THEMES, cleanLook, cleanBrief, mergeBrief, NARROW, SNAP, cleanWidth, reorder, grouped, PATTERNS, findWho, label, COLORS, isWeb, SERVICES, belongs, cleanIcon, cleanAccount };
