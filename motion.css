@@ -12,7 +12,7 @@
 .motion #pill { transition: transform .32s cubic-bezier(.3, 1.35, .5, 1), background-color .3s }
 .motion #list [aria-current] .i.pop { animation: pop .38s cubic-bezier(.3, 1.5, .5, 1) }
 .motion #tn.pop, .motion #name.pop { animation: rise .3s ease-out }
-.motion .card.in { animation: rise .34s ease-out backwards }
+
 @keyframes pop { from { transform: scale(.7) rotate(-10deg) } }
 @keyframes rise { from { opacity: 0; transform: translateY(9px) } }
 
@@ -32,3 +32,15 @@
 .away *, .away *::before { animation-play-state: paused !important }
 
 .motion #nest i { transition: transform .25s cubic-bezier(.3, 1.6, .5, 1) } .motion #nest.out i { transform: scale(.72) } .motion #nest:hover:not(.out) i { transform: translateY(-2px) }
+
+/* The glow breathes on the account you are in. An account that is writing sends out a beat. */
+.motion #list [aria-current] .i::before { animation: breathe 2.6s ease-in-out infinite alternate } .motion .i:has(em.busy)::after { animation: beat 1.5s ease-out infinite } .motion .i em.busy { animation: blip .75s ease-in-out infinite alternate }
+@keyframes breathe { from { opacity: .25 } to { opacity: .95 } }
+@keyframes beat { from { transform: scale(.92); opacity: 1 } to { transform: scale(1.5); opacity: 0 } }
+@keyframes blip { to { transform: scale(.7) } }
+/* Dashboard */
+.motion .r1 { animation: spin 46s linear infinite } .motion .r2 { animation: spin 90s linear infinite reverse } .motion .r3 { animation: spin 17s linear infinite reverse } .motion .working .r1 { animation-duration: 12s } .motion .working .r3 { animation-duration: 5s }
+.motion #dln .busy { animation: flow .8s linear infinite } .motion .node.in { animation: arrive .6s cubic-bezier(.2, 1.1, .4, 1) backwards }
+@keyframes spin { to { transform: rotate(360deg) } }
+@keyframes flow { to { stroke-dashoffset: 16 } }
+@keyframes arrive { from { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(.4) } }

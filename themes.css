@@ -11,12 +11,12 @@
   radial-gradient(70% 60% at 70% 95%, color-mix(in oklch, var(--c), #00b7ff 40%), #0000),
   color-mix(in srgb, var(--c) 78%, #fff) }
 [data-theme=glass] #sky i { display: block; position: absolute; width: 46vmax; height: 46vmax; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in oklch, var(--c), #ff5fa2 45%), #0000); opacity: .75 }
-[data-theme=glass] #sky i:nth-child(1) { left: -14vmax; top: 30vh } 
+[data-theme=glass] #sky i:nth-child(1) { left: -14vmax; top: 30vh }
 [data-theme=glass] #sky i:nth-child(2) { left: 30vw; top: -22vmax; background: radial-gradient(closest-side, #ffffffd9, #fff0) }
 [data-theme=glass] #sky i:nth-child(3) { right: -12vmax; bottom: -16vmax; background: radial-gradient(closest-side, color-mix(in oklch, var(--c), #3fd6c0 55%), #0000) }
 [data-theme=glass] aside { padding: 14px 22px 22px }
 [data-theme=glass] aside::before { content: ""; position: absolute; z-index: -1; inset: 0 10px 10px; border-radius: 22px }
-[data-theme=glass] aside::before, [data-theme=glass] .card, [data-theme=glass] #main, .show[data-t=glass]::after {
+[data-theme=glass] aside::before, [data-theme=glass] #main, .show[data-t=glass]::after {
   background: linear-gradient(160deg, #ffffff8c, #ffffff3d 45%, #ffffff57); backdrop-filter: blur(22px) saturate(1.7);
   border: 1px solid #ffffffb3; box-shadow: inset 0 1px 1px #fff, inset 0 -10px 24px #ffffff40, 0 10px 30px #1412102b }
 .show[data-t=glass]::after { content: ""; position: absolute; inset: 9px 58% 9px 10px; border-radius: 10px }
@@ -24,9 +24,8 @@
 [data-theme=glass] #pill, [data-theme=glass] #dbtn[aria-pressed=true] { background: #ffffffb8; box-shadow: inset 0 1px 1px #fff, 0 3px 12px #14121026 }
 [data-theme=glass] #list [aria-current], [data-theme=glass] #dbtn[aria-pressed=true] { color: #141210 }
 [data-theme=glass] .i { border: 1px solid #ffffffd9; border-radius: 12px; box-shadow: inset 0 1px 2px #ffffffd9, 0 2px 6px #14121033 }
-[data-theme=glass] #main { color: #141210; border-radius: 16px } [data-theme=glass] #dash { background: none; padding: 2px 12px 14px 4px }
-[data-theme=glass] .card { border-radius: 20px; background: linear-gradient(160deg, #ffffff99, color-mix(in srgb, var(--a) 60%, #ffffff66)) }
-[data-theme=glass] .card header { border-bottom: 1px solid #ffffffa6; background-image: none }
+[data-theme=glass] #main { color: #141210; border-radius: 16px }
+
 [data-theme=glass] #grip { right: 1px; border-radius: 4px }
 [data-theme=glass].narrow aside { padding: 12px 6px 18px } [data-theme=glass].narrow aside::before { inset: 0 5px 10px }
 [data-theme=glass].narrow .bar button { font-size: 12px }
@@ -38,10 +37,7 @@
   radial-gradient(420px 320px at 0 0, color-mix(in srgb, var(--c) 34%, #0000), #0000), #101017;
   background-size: 210px 190px, 170px 230px, 260px 240px, 190px 170px, auto, auto }
 [data-theme=night] #pill, [data-theme=night] #add, [data-theme=night] .pri, [data-theme=night] #dbtn[aria-pressed=true] { background: var(--c) }
-[data-theme=night] #main { border-radius: 12px } [data-theme=night] #dash { background: none; padding: 4px 14px 14px }
-[data-theme=night] .card { background: #1d1d27; color: #f4f1ea; border: 1px solid #ffffff24 }
-[data-theme=night] .card header { border-bottom: 1px solid #ffffff24; background-image: none } [data-theme=night] .card header .i { background: var(--a); color: #141210 }
-[data-theme=night] .card h3 { color: var(--a) } [data-theme=night] .card li button:hover { background: #ffffff17 } [data-theme=night] .card footer button { background: var(--a); color: #141210 }
+[data-theme=night] #main { border-radius: 12px }
 
 /* Retro: an old computer, with bevelled grey and the account's colour on the title bar. */
 [data-theme=retro] { --r: 0px; --on: #fff; --hover: #0000001a; --pad: 4px; --back: #008080; --line: #404040 }
@@ -49,13 +45,12 @@
 [data-theme=retro] #sky, .show[data-t=retro] { background: linear-gradient(var(--c) 0 40px, #c3c3c3 0) } .show[data-t=retro] { background: linear-gradient(var(--c) 0 16px, #c3c3c3 0) }
 [data-theme=retro] #title { border-bottom: 2px solid #404040 }
 [data-theme=retro] h1 { font-size: 21px; letter-spacing: 0 } [data-theme=retro] .i { border-radius: 0 }
-[data-theme=retro] :is(#dbtn, #add, #upd, .bar button, form button, #main button, .card footer button), .show[data-t=retro]::after { background: #c3c3c3; color: #141210; border: 2px solid; border-color: #fff #404040 #404040 #fff }
-[data-theme=retro] :is(#dbtn, #add, #upd, .bar button, form button, .card footer button):active, [data-theme=retro] #dbtn[aria-pressed=true] { border-color: #404040 #fff #fff #404040; background: #dcdcdc }
+[data-theme=retro] :is(#dbtn, #add, #upd, .bar button, form button, #main button), .show[data-t=retro]::after { background: #c3c3c3; color: #141210; border: 2px solid; border-color: #fff #404040 #404040 #fff }
+[data-theme=retro] :is(#dbtn, #add, #upd, .bar button, form button):active, [data-theme=retro] #dbtn[aria-pressed=true] { border-color: #404040 #fff #fff #404040; background: #dcdcdc }
 .show[data-t=retro]::after { content: ""; position: absolute; left: 12px; bottom: 9px; width: 56px; height: 20px }
 [data-theme=retro] #pill { background: #000080 } [data-theme=retro] #sw button { background: var(--a) } [data-theme=retro] #pt button { background-color: var(--k) }
 [data-theme=retro] input, [data-theme=retro] textarea { border-color: #404040 #fff #fff #404040 }
-[data-theme=retro] .card { background: #c3c3c3; border-radius: 0; border: 2px solid; border-color: #fff #404040 #404040 #fff }
-[data-theme=retro] .card header { border-radius: 0; background-color: var(--a); border-bottom-color: #404040 }
+
 [data-theme=retro] #th button { padding: 0 }
 
 /* Your own background shows in every theme. */
@@ -79,6 +74,6 @@
 [data-theme=glass].clear :is(#title, aside, #main, #clips > :not(#cl)) { text-shadow: var(--halo) } [data-theme=glass].clear :is(.i, #add, #upd, .pri, #help, #list [aria-current], #dbtn[aria-pressed=true], .seg [aria-pressed=true], input, textarea, #sv button) { text-shadow: none }
 [data-theme=glass].clear :is(#title, .acts, .foot, #dbtn) svg { filter: drop-shadow(0 0 3px #fffc) } [data-theme=glass].clear.dim :is(#title, .acts, .foot, #dbtn) svg { filter: drop-shadow(0 1px 2px #000a) }
 [data-theme=glass].clear :is(#dbtn:not([aria-pressed=true]), .seg) { background: #ffffff1f } [data-theme=glass].clear :is(#te, #set small) { opacity: 1 }
-[data-theme=glass].clear.dim :is(#main, #dash .sec) { color: #fff } [data-theme=glass].clear #dash .sec { text-shadow: var(--halo) }
+
 [data-theme=glass].clear { --sheet: #ffffffa6 } [data-theme=glass].clear.dim { --sheet: #141210a6 } [data-theme=glass].clear #set { backdrop-filter: blur(9px) saturate(1.3); border-color: var(--rimlight) }
 [data-theme=glass].clear.dim .seg [aria-pressed=true], [data-theme=glass].clear.dim #lk[aria-pressed=true], [data-theme=glass].clear.dim #cb[aria-pressed=true] { background: #fff; color: #141210 }

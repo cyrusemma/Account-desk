@@ -28,6 +28,8 @@
       "motion.css",
       "ui.js",
       "logo.js",
+      "dash.js",
+      "dash.css",
       "fan.html",
       "fan.css",
       "fan.js",
