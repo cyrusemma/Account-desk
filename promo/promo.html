@@ -1,0 +1,89 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Account Desk promo</title><style>
+@font-face{font-family:UI;src:url(assets/Inter-Bold.otf);font-weight:700}@font-face{font-family:UI;src:url(assets/Inter-SemiBold.otf);font-weight:600}
+html,body{margin:0;background:#000;height:100%}canvas{height:100vh;display:block;margin:auto}</style></head><body><canvas id="c" width="1080" height="1920"></canvas><script>
+// The whole film is worked out from the time t. Every beat is in this block, on a 120 BPM grid (a beat is half a second).
+const B={hook:0,merge:2.5,open:3,names:[3.5,4.25,5],click1:7.5,wipe1:8,click2:10,wipe2:10.25,copy:12,select:12.5,ctrlc:13.5,pop:14,keep:15,fly:15.5,paste:16,land:16.5,clickPaste:17.5,drop:18,gemini:19,themes:20.5,faces:[20.5,21.25,22,22.75],install:23.5,steps:[24,25.25,26.5],stretch:28,end:28.5,type:29,typed:30.25,END:32.5};
+const W=1080,H=1920,INK='#141210',YEL='#ffd23f',BLU='#7cc6ff',PUR='#c9a7ff',CREAM='#fffaf0',DARK='#1b1a26',c=document.getElementById('c');let x=c.getContext('2d');
+const cl=v=>Math.max(0,Math.min(1,v)),pr=(t,a,b)=>cl((t-a)/(b-a)),mix=(a,b,k)=>a+(b-a)*k,out=k=>1-Math.pow(1-cl(k),4),io=k=>{k=cl(k);return k<.5?8*k**4:1-Math.pow(-2*k+2,4)/2},sine=k=>.5-.5*Math.cos(Math.PI*cl(k)),mixR=(a,b,k)=>a.map((v,i)=>mix(v,b[i],k));
+const I={};const load=(n,u)=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>{I[n]=i;ok()};i.onerror=()=>no(Error(u));i.src='assets/'+u});
+const rr=(X,Y,w,h,r)=>{x.beginPath();x.roundRect(X,Y,w,h,r)};
+// Words arrive one by one, from soft to sharp.
+function head(t,lines,start,end,o={}){const size=o.size||92,y0=o.y||270,lh=size*1.06;x.save();x.font=`700 ${size}px UI`;x.letterSpacing=-size*.036+'px';x.fillStyle=o.col||INK;x.textBaseline='alphabetic';let n=0;
+ lines.forEach((l,i)=>{const ws=l.split(' '),full=x.measureText(l).width;let X=(W-full)/2;ws.forEach(w=>{const at=o.at?o.at[Math.min(n,o.at.length-1)]:start+n*.08,k=out(pr(t,at,at+.45)),q=out(pr(t,end-.3+n*.02,end+n*.02)),a=k*(1-q);if(a>.004){x.globalAlpha=a;const b=(1-k)*14+q*12;x.filter=b>.4?`blur(${b}px)`:'none';x.fillText(w,X,y0+i*lh+size*.8+(1-k)*34-q*26)}X+=x.measureText(w+' ').width;n++})});x.restore()}
+// A field of colour that grows out of a point.
+function field(col,X,Y,k){if(k<=0)return;x.fillStyle=col;if(k>=1){x.fillRect(0,0,W,H);return}x.beginPath();x.arc(X,Y,Math.hypot(Math.max(X,W-X),Math.max(Y,H-Y))*k+1,0,7);x.fill()}
+// The app window: `r` is where it sits on screen, `v` [centre x, centre y, width] is the part of the app picture that it shows.
+function shadow(r,rad,a=1){x.save();x.globalAlpha*=a;x.shadowColor='rgba(20,18,16,.34)';x.shadowBlur=80;x.shadowOffsetY=36;x.fillStyle=INK;rr(r[0]+3,r[1]+3,r[2]-6,r[3]-6,rad);x.fill();x.restore()}
+// The camera never looks past the edge of the app's own window.
+function clampV(r,v){v[2]=Math.min(v[2],1960,2000*r[2]/r[3]);const w=v[2]/2,h=w*r[3]/r[2];v[0]=Math.max(w,Math.min(1960-w,v[0]));v[1]=Math.max(h,Math.min(2000-h,v[1]));return v}
+function win(r,v,draw,rad=26){clampV(r,v);shadow(r,rad);x.save();rr(...r,rad);x.clip();const s=r[2]/v[2];x.translate(r[0]+r[2]/2,r[1]+r[3]/2);x.scale(s,s);x.translate(-v[0],-v[1]);x.imageSmoothingQuality='high';draw(s);x.restore();x.save();x.strokeStyle='rgba(20,18,16,.5)';x.lineWidth=2.5;rr(...r,rad);x.stroke();x.restore()}
+const toS=(r,v,X,Y)=>{const s=r[2]/v[2];return[r[0]+r[2]/2+(X-v[0])*s,r[1]+r[3]/2+(Y-v[1])*s]};
+const dust=(n,t,at,w)=>{const f=Math.floor((t-at)/1.5*54);if(f<0||f>=54)return;x.drawImage(I[n+f],524,80,w,1920)};
+function cursor(X,Y,press=0){x.save();x.translate(X,Y);const k=1.9*(1-.14*press);x.scale(k,k);x.shadowColor='rgba(0,0,0,.35)';x.shadowBlur=10;x.shadowOffsetY=5;x.beginPath();x.moveTo(0,0);x.lineTo(0,34);x.lineTo(8.500,26.500);x.lineTo(14,39);x.lineTo(20,36.500);x.lineTo(14.500,24);x.lineTo(25.500,24);x.closePath();x.fillStyle=INK;x.fill();x.shadowColor='transparent';x.strokeStyle='#fff';x.lineWidth=2.600;x.lineJoin='round';x.stroke();x.restore()}
+const press=(t,at)=>Math.max(0,1-Math.abs(t-at)/.14);
+function ripple(X,Y,k){if(k<=0||k>=1)return;x.save();x.globalAlpha=(1-k)*.8;x.strokeStyle=INK;x.lineWidth=7*(1-k)+1;x.beginPath();x.arc(X,Y,16+80*out(k),0,7);x.stroke();x.restore()}
+function path(t,ks){for(let i=ks.length-1;i>=0;i--)if(t>=ks[i][0]){const a=ks[i],b=ks[i+1];if(!b)return[a[1],a[2]];const k=io(pr(t,a[0],b[0]));return[mix(a[1],b[1],k),mix(a[2],b[2],k)]}return[ks[0][1],ks[0][2]]}
+function tab(X,Y,w,h,rot,sc,title,col){x.save();x.translate(X,Y);x.rotate(rot);x.scale(sc,sc);x.shadowColor='rgba(20,18,16,.28)';x.shadowBlur=36;x.shadowOffsetY=18;x.fillStyle='#fff';rr(-w/2,-h/2,w,h,24);x.fill();x.shadowColor='transparent';x.save();rr(-w/2,-h/2,w,h,24);x.clip();x.fillStyle=col;x.fillRect(-w/2,-h/2,w,84);x.fillStyle='#e9e4da';[[.62,150],[.8,196],[.5,242]].forEach(([a,y])=>{rr(-w/2+34,-h/2+y-24,(w-68)*a,22,11);x.fill()});x.restore();x.fillStyle=INK;x.font='600 34px UI';x.letterSpacing='-1px';x.fillText(title,-w/2+34,-h/2+54);x.fillStyle='rgba(20,18,16,.75)';for(let i=0;i<3;i++){x.beginPath();x.arc(w/2-34-i*30,-h/2+42,8,0,7);x.fill()}x.lineWidth=5;x.strokeStyle=INK;rr(-w/2,-h/2,w,h,24);x.stroke();x.restore()}
+const CARD=[60,620,960,980],FULL=[980,1000,1960],LINE='Small shop. Big Saturday energy.';
+// A small slip of paper with the kept line on it. It travels from ChatGPT to Claude.
+function slip(X,Y,w,a,rot){x.save();x.globalAlpha=a;x.translate(X,Y);x.rotate(rot);const s=w/760;x.scale(s,s);x.shadowColor='rgba(20,18,16,.38)';x.shadowBlur=60;x.shadowOffsetY=28;x.fillStyle='#fff';rr(-380,-80,760,160,34);x.fill();x.shadowColor='transparent';x.lineWidth=6;x.strokeStyle=INK;x.stroke();x.fillStyle=INK;x.font='600 25px UI';x.letterSpacing='-.5px';x.globalAlpha=a*.7;x.fillText('From ChatGPT',-336,-24);x.globalAlpha=a;x.font='700 42px UI';x.letterSpacing='-1.500px';x.fillText(LINE,-336,36);x.restore()}
+
+function shotHook(t){
+ const M=pr(t,B.merge,B.open+.1),T=[['Claude, work',330,900,-.12,'#ffe9a3',-500,700],['ChatGPT',745,985,.1,'#cfe9ff',1500,800],['Claude, personal',345,1290,.09,'#ffcfc6',-500,1500],['Gemini',735,1390,-.09,'#e3d3ff',1500,1600]];
+ T.forEach(([n,X,Y,r,col,sx,sy],i)=>{const k=out(pr(t,-.25+i*.32,.55+i*.32)),d=Math.sin(t*1.5+i*1.7);const m=io(M),px=mix(mix(sx,X,k)+d*7,540,m),py=mix(mix(sy,Y,k)+Math.cos(t*1.3+i)*7,1110,m);tab(px,py,520,350,mix(r+(1-k)*.5*(i%2?1:-1)+d*.012,0,m)+Math.sin(m*Math.PI)*.35*(i%2?1:-1),mix(1,.62,m),n,col)});
+ head(t,['This free GitHub','repo puts all your','AIs in one window.'],-.2,B.open-.05,{size:104,y:270})}
+const HL=[[14,330,500,290],[14,608,500,196],[14,792,500,198]];
+function shotApp(t){
+ const k=out(pr(t,B.open-.1,B.open+.8)),r=mixR([350,980,380,250],CARD,k),v=mixR(FULL,[640,700,1330],sine(pr(t,B.open+.3,B.click1+.1))*.98);
+ const z=pr(t,B.wipe1,B.wipe1+1.1),v2=z>0?mixR([640,700,1330],FULL,io(z)):v,pc=pr(t,B.copy-.2,B.copy+.9),v3=pc>0?mixR(FULL,[1200,520,1290],io(pc)):v2;
+ const drift=1-.012*Math.sin(t*1.1);v3[2]*=drift;
+ win(r,v3,()=>{const first=t<B.click1+.1;
+  if(first){x.drawImage(I.a3,0,0);HL.forEach((q,i)=>{const a=pr(t,B.names[i],B.names[i]+.25)*(1-pr(t,6.4,6.8));if(a<=0)return;const p=14*(1-out(pr(t,B.names[i],B.names[i]+.5)));x.save();x.globalAlpha=a;x.strokeStyle=INK;x.lineWidth=9;rr(q[0]-p,q[1]-p,q[2]+2*p,q[3]+2*p,26);x.stroke();x.restore()})}
+  else if(t<B.click2+.1){x.drawImage(I.a1,0,0);if(t<B.wipe1)x.drawImage(I.a3,524,80,1436,1920,524,80,1436,1920);dust('d1',t,B.wipe1,1436)}
+  else{x.drawImage(I.a3,0,0);if(t<B.wipe2)x.drawImage(I.a1,524,80,1436,1920,524,80,1436,1920);dust('d2',t,B.wipe2,1436);
+   const s=io(pr(t,B.select,B.select+.8));if(s>0)x.drawImage(I.keep,600,400,680*s,120,600,400,680*s,120);
+   const p=out(pr(t,B.pop,B.pop+.45));if(p>0){x.save();x.globalAlpha=p;x.drawImage(I.keep,1160,84,800,170,1160,84-(1-p)*150,800,170);x.restore()}
+   const kp=pr(t,B.keep,B.keep+.5);if(kp>0&&kp<1){x.save();x.globalAlpha=1-kp;x.strokeStyle=INK;x.lineWidth=8;const g=30*out(kp);rr(1665-g,130-g,150+2*g,72+2*g,22+g);x.stroke();x.restore()}}
+ });
+ // Pointer, always described by the spot in the app that it points at.
+ const spots=[[5.9,1300,1500],[7.2,300,455],[8.3,300,455],[9.7,300,750],[10.6,300,750],[12.4,640,470],[12.6,640,470],[13.3,1262,470],[14.2,1262,470],[14.85,1745,172],[16,1745,172]];
+ if(t>5.9){const[px,py]=path(t,spots),[X,Y]=toS(r,v3,px,py);x.save();x.globalAlpha=pr(t,5.9,6.3)*(1-pr(t,B.fly-.2,B.fly+.1));cursor(X,Y,press(t,B.click1)+press(t,B.click2)+press(t,B.keep));x.restore();for(const q of[B.click1,B.click2,B.keep])ripple(X,Y,pr(t,q,q+.5))}
+ const kc=out(pr(t,B.ctrlc-.1,B.ctrlc+.25))*(1-pr(t,B.pop+.3,B.pop+.6));if(kc>0){x.save();x.globalAlpha=kc;x.translate(540,1400+(1-kc)*50);const d=press(t,B.ctrlc+.1);['Ctrl','C'].forEach((l,i)=>{const w=i?130:210,X=i?70:-180;x.fillStyle=INK;rr(X,8,w,120,26);x.fill();x.fillStyle='#fff';rr(X,d*8,w,112,26);x.fill();x.lineWidth=6;x.strokeStyle=INK;x.stroke();x.fillStyle=INK;x.font='700 50px UI';x.textAlign='center';x.fillText(l,X+w/2,74+d*8)});x.restore()}
+ head(t,['Claude. ChatGPT.','Gemini.'],0,B.click1+.1,{at:B.names,size:108,y:300});head(t,['One click','to switch.'],B.wipe1,B.copy-.1,{size:120,y:290});head(t,['Copy an answer','in ChatGPT.'],B.copy+.1,B.paste-.1,{size:112,y:290})}
+function shotPaste(t){
+ const p1=[1330,560,1180],k=pr(t,B.drop-.35,B.drop+.5),v=k>0?mixR(p1,[930,1560,1000],io(k)):p1.map((n,i)=>i==2?n*(1-.03*pr(t,16,18)):n),z=pr(t,B.gemini-.25,B.gemini+.75),vv=z>0?mixR([930,1560,1000],FULL,io(z)):v;
+ win(CARD,vv,()=>{const landed=t>=B.land+.35;
+  if(t<B.gemini+.02){x.drawImage(I.clips,0,0);if(!landed){x.fillStyle=YEL;rr(1340,272,600,300,0);x.fill()}
+   if(t>=B.drop){const s=out(pr(t,B.drop,B.drop+.4));x.save();x.beginPath();x.rect(560,1600,740*s,380);x.clip();x.drawImage(I.pasted,0,0);x.restore()}}
+  else{x.drawImage(I.gemini,0,0);dust('d3',t,B.gemini,796)}});
+ if(t<B.gemini+.1&&t>16.7){const[px,py]=path(t,[[16.7,1800,1100],[17.35,1425,512],[17.7,1425,512],[18.4,1000,1880]]),[X,Y]=toS(CARD,vv,px,py);x.save();x.globalAlpha=pr(t,16.7,17)*(1-pr(t,18.6,18.9));cursor(X,Y,press(t,B.clickPaste));x.restore();ripple(X,Y,pr(t,B.clickPaste,B.clickPaste+.5))}
+ head(t,['Hand it','to Claude.'],B.paste+.1,B.gemini-.1,{size:124,y:290});head(t,['Or Gemini.'],B.gemini,B.themes-.05,{size:132,y:350})}
+function flySlip(t){const a=pr(t,B.fly,B.fly+.12);if(a<=0||t>B.land+.4)return;const u=out(pr(t,B.fly,B.fly+.6)),q=io(pr(t,B.land-.25,B.land+.35)),[X,Y]=toS(CARD,[1330,560,1180],1640,412);
+ slip(mix(mix(700,540,u),X,q),mix(mix(790,1090,u),Y,q)-Math.sin(q*Math.PI)*60,mix(mix(480,860,u),470,q),a*(1-pr(t,B.land+.3,B.land+.4)),(1-u)*-.1+Math.sin(q*Math.PI)*-.05)}
+// The themes: the window turns like a revolving door and shows a new look each time. Drawn in thin strips for true perspective.
+function shotThemes(t){
+ const F=[I.a4,I.glass,I.night,I.retro],each=.75;let i=Math.max(0,Math.min(3,Math.floor((t-B.themes)/each))),a;const T0=B.themes+i*each,k=pr(t,T0,T0+.62),turn=i+io(k)-(k>=1?0:0);
+ // turn goes 0..4: half a turn per step; the picture swaps when the window is edge-on.
+ const half=turn-Math.floor(turn),n=Math.min(3,Math.floor(turn+.5)),ang=(half<.5?half:half-1)*Math.PI,img=n==0?I.gemini:F[n],end=t>=B.faces[3];
+ const lift=Math.sin(half*Math.PI),w=960,h=980,cx=540,cy=1110,D=2700;x.save();
+ const tm=document.createElement('canvas');tm.width=960;tm.height=980;const g=tm.getContext('2d');g.imageSmoothingQuality='high';g.beginPath();g.roundRect(0,0,960,980,26);g.clip();g.drawImage(img,0,0,960,980);
+ const st=3,co=Math.cos(ang),si=Math.sin(ang),X=u=>cx+(u*co)*D/(D+u*si),S=u=>D/(D+u*si);for(let q=0;q<w;q+=st){const u=q-w/2,x0=X(u),x1=X(u+st),s=S(u+st/2);x.drawImage(tm,q,0,st,h,Math.min(x0,x1)-.4,cy-h/2*s,Math.abs(x1-x0)+.9,h*s)}
+ x.restore();head(t,['Make it yours.'],B.themes+.05,B.install-.02,{size:132,y:350,col:'#fff'})}
+function shotInstall(t){
+ const k=out(pr(t,B.install-.1,B.install+.7)),r=mixR(CARD,[120,1010,840,672],k),s=r[2]/840,f=Math.max(0,Math.min(149,Math.floor((t-B.install)*30))),e=pr(t,B.stretch,B.end),ee=io(e);
+ const pb=io(pr(t,B.install+.5,B.stretch-.05)),bar=[r[0]+62*s,r[1]+(50+477+60)*s,716*s,30*s];
+ if(ee<1){x.save();x.globalAlpha=1-ee;shadow(r,22);x.save();rr(...r,22);x.clip();x.fillStyle='#f0f0f0';x.fillRect(...r);x.drawImage(I.installer,0,1,440,26,r[0],r[1],r[2],50*s);x.drawImage(I['art'+f],r[0],r[1]+50*s,r[2],477*s);const intro=1-pr(t,B.install-.05,B.install+.16);if(intro>0){x.globalAlpha=intro*(1-ee);x.drawImage(I.retro,...r)}x.restore();x.restore()}
+ const box=[80,1062,920,124],b=mixR(bar,box,ee);if(t>B.install+.3){x.save();rr(...b,mix(4,62,ee));x.fillStyle=ee>0?`rgb(${mix(226,255,ee)},${mix(226,255,ee)},${mix(226,255,ee)})`:'#e2e2e2';x.fill();x.save();x.clip();x.globalAlpha=1-pr(e,.55,1);x.fillStyle='#107c10';x.fillRect(b[0],b[1],b[2]*pb,b[3]);x.restore();if(ee>0){x.lineWidth=7*ee;x.strokeStyle=INK;x.stroke()}x.restore()}
+ const o=1-pr(t,B.stretch-.1,B.stretch+.25);[['1','Open the repo, then Releases'],['2','Download the setup file'],['3','Run it and sign in']].forEach(([n,l],i)=>{const q=out(pr(t,B.steps[i],B.steps[i]+.5)),a=q*o;if(a<=0)return;const y=560+i*136+(1-q)*40;x.save();x.globalAlpha=a;x.fillStyle=INK;rr(96,y,96,96,28);x.fill();x.fillStyle=YEL;x.font='700 52px UI';x.textAlign='center';x.fillText(n,144,y+67);x.textAlign='left';x.fillStyle=INK;x.font='600 52px UI';x.letterSpacing='-2px';x.fillText(l,226,y+66);x.restore()});
+ head(t,['Get it in','3 steps.'],B.install+.05,B.stretch+.1,{size:124,y:240})}
+function shotEnd(t){const k=out(pr(t,B.end-.15,B.end+.6));if(k<=0)return;x.save();x.globalAlpha=k;x.drawImage(I.icon,410,480+(1-k)*60,260,260);x.restore();head(t,['Account Desk'],B.end,99,{size:132,y:800});
+ const u='github.com/cyrusemma/Account-desk',n=Math.floor(pr(t,B.type,B.typed)*u.length),s=u.slice(0,n);x.save();x.fillStyle=INK;x.font='600 46px UI';x.letterSpacing='-1.200px';const full=x.measureText(u).width,X=(W-full)/2;x.fillText(s,X,1140);if(t>B.end&&(t<B.typed||Math.floor((t-B.typed)*2)%2==0))x.fillRect(X+x.measureText(s).width+4,1098,5,54);
+ const a=out(pr(t,B.typed,B.typed+.5));x.globalAlpha=a;x.textAlign='center';x.font='700 54px UI';x.letterSpacing='-2px';x.fillText('Free for Windows',W/2,1290+(1-a)*24);x.font='600 34px UI';x.letterSpacing='-.5px';x.fillText('Unofficial. Not affiliated with',W/2,1450);x.fillText('Anthropic, OpenAI or Google.',W/2,1496);x.restore()}
+function frame(t){x.save();x.globalAlpha=1;x.filter='none';field(YEL,0,0,1);const w=(at,d=.75)=>out(pr(t,at,at+d));
+ if(t<B.wipe1+1)field(BLU,540,1110,w(B.open-.1));if(t>=B.wipe1)field(YEL,210,900,w(B.wipe1));if(t>=B.wipe2)field(BLU,210,990,w(B.wipe2));if(t>=B.paste-.1)field(YEL,540,1090,w(B.paste-.1));if(t>=B.gemini)field(PUR,300,1300,w(B.gemini));if(t>=B.themes)field(DARK,540,1110,w(B.themes));if(t>=B.install-.1)field(CREAM,540,1340,w(B.install-.1));if(t>=B.stretch+.1)field(YEL,540,1120,w(B.stretch+.1));
+ if(t<B.open+.02)shotHook(t);if(t>=B.open-.1&&t<B.paste)shotApp(t);if(t>=B.paste&&t<B.themes)shotPaste(t);flySlip(t);if(t>=B.themes&&t<B.install-.1)shotThemes(t);if(t>=B.install-.1&&t<B.end+.4)shotInstall(t);if(t>=B.end-.15){if(t>=B.end){x.fillStyle='#fff';rr(80,1062,920,124,62);x.fill();x.lineWidth=7;x.strokeStyle=INK;x.stroke()}shotEnd(t)}x.restore()}
+window.TOTAL=B.END;window.renderAt=t=>{x=c.getContext('2d');frame(Math.min(t,B.END-.001))};
+window.EVENTS=[...[0,.32,.64,.96].map((t,i)=>({name:'tab'+i,t:t+.12})),...['merge','open','click1','wipe1','click2','wipe2','select','ctrlc','pop','keep','fly','land','clickPaste','drop','gemini','install','stretch','end','type','typed'].map(n=>({name:n,t:B[n]})),...B.names.map((t,i)=>({name:'name'+i,t})),...B.faces.slice(0,4).map((t,i)=>({name:'face'+i,t:t+.3})),...B.steps.map((t,i)=>({name:'step'+i,t}))].sort((a,b)=>a.t-b.t);
+const L=[['a1','app-a1.png'],['a3','app-a3.png'],['a4','app-a4.png'],['select','select.png'],['keep','keep.png'],['clips','clips.png'],['pasted','pasted.png'],['gemini','gemini.png'],['glass','theme-glass.png'],['night','theme-night.png'],['retro','theme-retro.png'],['installer','installer.png'],['icon','icon.png']];for(let i=0;i<54;i++)for(const d of['d1','d2','d3'])L.push([d+i,`seq/${d}-${i}.webp`]);for(let i=0;i<150;i++)L.push(['art'+i,`seq/art-${i}.jpg`]);
+window.ready=Promise.all([document.fonts.load('700 50px UI'),document.fonts.load('600 50px UI'),...L.map(l=>load(...l))]).then(()=>{const q=new URLSearchParams(location.search);if(q.has('play'))(function f(n){renderAt(n/1000%B.END);requestAnimationFrame(f)})(0);else renderAt(+q.get('t')||0);return true});
+</script></body></html>

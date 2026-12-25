@@ -20,6 +20,9 @@ const T='Small shop. Big Saturday energy.';
 await js("getSelection().selectAllChildren(document.querySelector('b'));0");shot('select');
 await a.evaluate(({clipboard,BaseWindow},t)=>{clipboard.writeText(t);const w=BaseWindow.getAllWindows()[0].contentView.children.slice(1).find(v=>v.getVisible()&&v.webContents.getURL().startsWith('http')).webContents;w.focus();for(const type of ['keyDown','keyUp'])w.sendInputEvent({type,keyCode:'C',modifiers:['control']})},T);await w(1000);shot('keep');
 await a.windows().find(w=>w.url().includes('note.html')).click('#k');await w(1700);
-await u.click('#cb');await go('a1');await w(300);shot('clips');await u.locator('#cl .do button').first().click();await w(700);shot('pasted');await u.click('#cx');
+await u.click('#cb');await go('a1');await w(300);shot('clips');await u.locator('#cl .do button').first().click();await w(700);shot('pasted');await a.evaluate(({BaseWindow})=>BaseWindow.getAllWindows()[0].contentView.children.map(v=>v.getVisible()&&v.webContents.getURL().startsWith('http')&&v.getBounds()).filter(Boolean)).then(b=>console.log('page',JSON.stringify(b)));
+console.log(JSON.stringify(await u.evaluate(()=>[...document.querySelectorAll('#list button,#list .sec,#cl li,#cl .do button')].map(e=>{const r=e.getBoundingClientRect();return [e.innerText.slice(0,12),...[r.x,r.y,r.width,r.height].map(v=>Math.round(v*2))]}))));
+await go('a4');await u.locator('#cl .do button').first().click();await w(700);shot('gemini');await go('a1');await js("document.getElementById('box').value='Small shop. Big Saturday energy.';0");
+await u.click('#cx');
 for(const t of ['glass','night','retro']){await u.evaluate(t=>desk.look({theme:t}),t);await w(1800);shot('theme-'+t)}
 await a.close();process.exit()});
