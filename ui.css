@@ -83,3 +83,9 @@ input, textarea { display: block; width: 100%; margin-top: 4px; padding: 9px; bo
 [data-p=waves] { background-image: radial-gradient(circle at 50% 100%, #0000 30%, #1412101c 31% 42%, #0000 43%); background-size: 32px 18px }
 [data-p=rays] { background-image: repeating-conic-gradient(from 0deg at 0 0, #14121017 0 5deg, #0000 5deg 10deg) }
 #sky[data-p=photo] { background: linear-gradient(color-mix(in srgb, var(--c) 82%, #0000) 0 0), var(--photo) center/cover }
+
+/* Service marks: the small logo on each account's badge */
+.i { position: relative } .m { position: absolute; right: -7px; bottom: -6px; width: 19px; height: 19px; padding: 2px; border-radius: 6px; background: #fff; border: 1.5px solid #141210; object-fit: contain }
+#sv { display: grid; gap: 10px; margin-bottom: 14px } #sv button { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 14px; font-size: 17px; border: 2px solid var(--line); background: var(--field) }
+#sv img, #sv span { width: 26px; height: 26px; border-radius: 6px; object-fit: contain; background: #fff } #sv span { display: grid; place-items: center; font-size: 14px; color: #141210 }
+.card header .m { border-color: #fff } .card header div { flex: 1 }

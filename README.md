@@ -1,8 +1,8 @@
 # Account Desk
 
-All your Claude accounts in one window, each with its own login.
+All your Claude and ChatGPT accounts in one window, each with its own login.
 
-This is an unofficial personal project. It is not made or endorsed by Anthropic.
+This is an unofficial personal project. It is not made or endorsed by Anthropic or OpenAI. Their names and logos belong to them; the app shows each site's own icon, as a browser tab does.
 
 To run it, install Node.js, then:
 
@@ -33,7 +33,7 @@ GitHub then tests the app on a Windows computer, builds the installer, tries it,
 | File | Its job |
 | --- | --- |
 | `main.js` | Runs the app: the window, one browser view per account, saving, safety rules |
-| `lib.js` | Small helpers with no window, such as checking that a link is really claude.ai |
+| `lib.js` | Small helpers with no window, such as what each service looks like and whether a link really belongs to it |
 | `preload.js` | The bridge: the only actions the sidebar may ask `main.js` to do |
 | `ui.html`, `ui.js` | The title bar, sidebar and dashboard you see and click |
 | `ui.css`, `themes.css`, `motion.css` | The shared layout, one block per theme, and everything that moves |
@@ -64,5 +64,5 @@ git checkout main
 ## Known limits
 
 - Google may refuse sign-in inside apps like this. Use Claude's email sign-in, then **Paste link** for the link in the email.
-- Automatic names read claude.ai addresses that are not an official API. If they change, name accounts with **Edit**.
+- Automatic names and dashboard cards read parts of claude.ai and chatgpt.com that are not official APIs. If they change, name accounts with **Edit**.
 - The installer is not code-signed, so Windows may warn when you open it.

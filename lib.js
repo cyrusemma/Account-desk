@@ -10,20 +10,35 @@ const THEMES = {
 const cleanLook = l => ({ theme: Object.hasOwn(THEMES, l?.theme) ? l.theme : 'bold', motion: l?.motion !== false, buddy: l?.buddy !== false });
 const parse = u => { try { return new URL(u); } catch { return null; } };
 const isWeb = u => parse(u)?.protocol === 'https:';
-function isClaude(u, home) {
-  const p = parse(u);
-  if (!p) return false;
-  if (home && !home.startsWith('https://claude.ai/') && p.origin === parse(home).origin) return true;
-  return p.protocol === 'https:' && !p.username && (p.hostname === 'claude.ai' || p.hostname.endsWith('.claude.ai')) && !p.port;
+// Everything the app knows about a service lives here. To add another one, add a block.
+// links: which side menu links are chats, coding sessions and projects, for the dashboard.
+// who: the site's own addresses that say who is signed in. They are not official APIs and may change.
+const SERVICES = {
+  claude: {
+    name: 'Claude', home: 'https://claude.ai/', host: 'claude.ai', code: 'Claude Code', who: ['/api/account', '/api/bootstrap'],
+    links: { chat: /^\/chat\/[\w-]{6,}\/?$/, code: /^\/code\/[\w-]{6,}\/?$/, project: /^\/project\/[\w-]{6,}\/?$/ },
+  },
+  chatgpt: {
+    name: 'ChatGPT', home: 'https://chatgpt.com/', host: 'chatgpt.com', code: 'Codex', who: ['/api/auth/session'],
+    links: { chat: /^(\/g\/[\w-]+)?\/c\/[\w-]{6,}\/?$/, code: /^\/codex\/tasks\/[\w-]{6,}\/?$/, project: /^\/g\/g-p-[\w-]+(\/project)?\/?$/ },
+  },
+};
+// True only for the service's real site. "home" is a fake site when testing.
+function belongs(u, service, home) {
+  const p = parse(u), s = SERVICES[service];
+  if (!p || !s) return false;
+  if (home && home !== s.home && p.origin === parse(home).origin) return true;
+  return p.protocol === 'https:' && !p.username && !p.port && (p.hostname === s.host || p.hostname.endsWith('.' + s.host));
 }
+const cleanIcon = d => typeof d === 'string' && d.length < 300000 && /^data:image\/(png|svg\+xml|x-icon|vnd\.microsoft\.icon|webp|jpeg|gif);base64,[A-Za-z0-9+/=]+$/.test(d) ? d : '';
 // Turns the links in a Claude page's side menu into a short brief: chats, Claude Code sessions and projects.
 const KINDS = { chat: 6, code: 6, project: 4 };
-function cleanBrief(b, home) {
+function cleanBrief(b, service, home) {
   const seen = new Set(), count = {}, items = [];
   for (const x of Array.isArray(b?.items) ? b.items : []) {
     const p = parse(x?.url), title = String(x?.title || '').trim().split('\n')[0].slice(0, 120);
-    const kind = p && /^\/(chat|code|project)\/[\w-]{6,}\/?$/.exec(p.pathname)?.[1];
-    if (!kind || !title || !isClaude(x.url, home)) continue;
+    const kind = p && Object.keys(KINDS).find(k => SERVICES[service].links[k].test(p.pathname));
+    if (!kind || !title || !belongs(x.url, service, home)) continue;
     const url = p.origin + p.pathname;
     if (seen.has(url) || (count[kind] = (count[kind] || 0) + 1) > KINDS[kind]) continue;
     seen.add(url); items.push({ title, url, kind });
@@ -35,14 +50,15 @@ function mergeBrief(old, now) {
   const fresh = new Set(now.items.map(i => i.kind));
   return { at: now.items.length ? now.at : old.at, items: [...now.items, ...old.items.filter(i => !fresh.has(i.kind))] };
 }
-function cleanAccount(a, home) {
+function cleanAccount(a, homes) {
+  const service = Object.hasOwn(SERVICES, a?.service) ? a.service : 'claude';
   const id = String(a?.id || '');
   if (!/^[a-z0-9]{1,40}$/.test(id)) return null;
   // name is what the user typed; while it is empty the sidebar shows the signed-in name or email.
-  return { id, name: String(a.name || '').trim().slice(0, 60), who: String(a.who || '').slice(0, 80), email: String(a.email || '').slice(0, 200), color: COLORS.includes(a.color) ? a.color : COLORS[0], note: String(a.note || '').trim().slice(0, 300),
+  return { id, service, name: String(a.name || '').trim().slice(0, 60), who: String(a.who || '').slice(0, 80), email: String(a.email || '').slice(0, 200), color: COLORS.includes(a.color) ? a.color : COLORS[0], note: String(a.note || '').trim().slice(0, 300),
     pattern: PATTERNS.includes(a.pattern) ? a.pattern : 'plain', badge: [...String(a.badge || '').trim()].slice(0, 8).join(''),
     photo: /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(a.photo || '') && a.photo.length < 900000 ? a.photo : '',
-    brief: cleanBrief(a.brief, home) };
+    brief: cleanBrief(a.brief, service, homes?.[service]) };
 }
 // Finds the signed-in person in whatever shape the account data has.
 function findWho(o, depth = 0) {
@@ -61,4 +77,4 @@ function reorder(accounts, ids) {
   const want = [...new Set(Array.isArray(ids) ? ids : [])].map(id => accounts.find(a => a.id === id)).filter(Boolean);
   return [...want, ...accounts.filter(a => !want.includes(a))];
 }
-module.exports = { THEMES, cleanLook, cleanBrief, mergeBrief, NARROW, SNAP, cleanWidth, reorder, PATTERNS, findWho, label, COLORS, isWeb, isClaude, cleanAccount };
+module.exports = { THEMES, cleanLook, cleanBrief, mergeBrief, NARROW, SNAP, cleanWidth, reorder, PATTERNS, findWho, label, COLORS, isWeb, SERVICES, belongs, cleanIcon, cleanAccount };

@@ -3,11 +3,14 @@ const { app, BaseWindow, WebContentsView, Menu, ipcMain, session, shell, dialog,
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
-const { isClaude, isWeb, cleanAccount: clean, cleanBrief, mergeBrief, cleanLook, THEMES, findWho, label, reorder, cleanWidth, COLORS, PATTERNS, NARROW, SNAP } = require('./lib');
+const { SERVICES, belongs, cleanIcon, isWeb, cleanAccount: clean, cleanBrief, mergeBrief, cleanLook, THEMES, findWho, label, reorder, cleanWidth, COLORS, PATTERNS, NARROW, SNAP } = require('./lib');
 
-// HOME can only be overridden when running from source, for tests.
-const HOME = (!app.isPackaged && process.env.DESK_HOME) || 'https://claude.ai/';
-const cleanAccount = a => clean(a, HOME);
+// These can only be overridden when running from source, for tests.
+const fake = v => !app.isPackaged && process.env[v];
+const HOMES = { claude: fake('DESK_HOME') || SERVICES.claude.home, chatgpt: fake('DESK_HOME_CHATGPT') || SERVICES.chatgpt.home };
+const cleanAccount = a => clean(a, HOMES);
+const home = id => HOMES[acc(id)?.service || 'claude'];
+const mine = (id, url) => belongs(url, acc(id)?.service, home(id)); // is this address the account's own service?
 const TOP = 40; // our own title bar
 const UI = pathToFileURL(path.join(__dirname, 'ui.html')).href;
 const FILE = () => path.join(app.getPath('userData'), 'accounts.json');
@@ -15,7 +18,7 @@ const FILE = () => path.join(app.getPath('userData'), 'accounts.json');
 let win, ui, state, update = '', dash = false, away = false;
 const views = new Map(); // account id -> WebContentsView
 
-const first = () => ({ v: 2, accounts: [cleanAccount({ id: 'acc1' })], active: 'acc1', narrow: false, width: cleanWidth(), look: cleanLook() });
+const first = () => ({ v: 2, accounts: [cleanAccount({ id: 'acc1' })], active: 'acc1', narrow: false, width: cleanWidth(), look: cleanLook(), icons: {} });
 const nameOf = id => { const i = state.accounts.findIndex(a => a.id === id); return i < 0 ? '' : label(state.accounts[i], i); };
 function load() {
   try {
@@ -24,7 +27,7 @@ function load() {
     // Version 1 began with four made-up names: keep only the ones that were opened, and let sign-in name them.
     if (!s.v) accounts = accounts.filter(a => fs.existsSync(path.join(app.getPath('userData'), 'Partitions', a.id))).map(a => ({ ...a, name: '' }));
     if (!accounts.length && !s.v) return first();
-    return { v: 2, accounts, active: accounts.some(a => a.id === s.active) ? s.active : accounts[0]?.id || '', narrow: !!s.narrow, width: cleanWidth(s.width), look: cleanLook(s.look), bounds: s.bounds };
+    return { v: 2, accounts, active: accounts.some(a => a.id === s.active) ? s.active : accounts[0]?.id || '', narrow: !!s.narrow, width: cleanWidth(s.width), look: cleanLook(s.look), icons: Object.fromEntries(Object.keys(SERVICES).map(k => [k, cleanIcon(s.icons?.[k])])), bounds: s.bounds };
   } catch (e) {
     if (e.code !== 'ENOENT') try { fs.copyFileSync(FILE(), FILE() + '.damaged'); } catch {}
     return first();
@@ -44,7 +47,7 @@ function prepare(id) {
   if (prepared.has(id)) return s;
   prepared.add(id);
   const ok = new Set(['notifications', 'clipboard-sanitized-write', 'fullscreen', 'media']);
-  const from = u => isClaude(u, HOME);
+  const from = u => mine(id, u);
   s.setPermissionRequestHandler((wc, perm, cb, d) => cb(ok.has(perm) && from(d.securityOrigin || d.requestingUrl || wc.getURL())));
   s.setPermissionCheckHandler((wc, perm, origin) => ok.has(perm) && from(origin));
   return s;
@@ -54,7 +57,7 @@ const prefs = id => ({ session: prepare(id), contextIsolation: true, sandbox: tr
 function guard(wc, id) {
   // Sign-in and connector pop-ups stay in this account's session; ordinary links go to the normal browser.
   wc.setWindowOpenHandler(({ url, disposition }) => {
-    if (isClaude(url, HOME) || (disposition === 'new-window' && (isWeb(url) || url === 'about:blank')))
+    if (mine(id, url) || (disposition === 'new-window' && (isWeb(url) || url === 'about:blank')))
       return { action: 'allow', overrideBrowserWindowOptions: { width: 1000, height: 760, autoHideMenuBar: true, webPreferences: prefs(id) } };
     if (isWeb(url) || /^mailto:/i.test(url)) shell.openExternal(url);
     return { action: 'deny' };
@@ -66,7 +69,7 @@ function guard(wc, id) {
     w.on('page-title-updated', e => { e.preventDefault(); title(); });
     w.webContents.on('did-navigate', title);
   });
-  const nav = (e, url) => { if (!isWeb(url) && !isClaude(url, HOME)) e.preventDefault(); };
+  const nav = (e, url) => { if (!isWeb(url) && !mine(id, url)) e.preventDefault(); };
   wc.on('will-navigate', nav);
   wc.on('will-redirect', nav);
   wc.on('context-menu', (_e, p) => {
@@ -85,7 +88,7 @@ function guard(wc, id) {
 const calm = () => { try { return systemPreferences.getAnimationSettings().prefersReducedMotion; } catch { return false; } };
 function push() {
   if (!ui || ui.webContents.isDestroyed()) return;
-  ui.webContents.send('state', { ...state, bounds: undefined, version: app.getVersion(), update, dash, away, calm: calm(), accounts: state.accounts.map((a, i) => ({ ...a, label: label(a, i) })), colors: COLORS, patterns: PATTERNS, open: state.accounts.filter(a => views.has(a.id)).map(a => ({ id: a.id, loading: views.get(a.id).webContents.isLoading(), error: views.get(a.id).failed || '' })) });
+  ui.webContents.send('state', { ...state, bounds: undefined, version: app.getVersion(), update, dash, away, calm: calm(), accounts: state.accounts.map((a, i) => ({ ...a, label: label(a, i) })), services: Object.fromEntries(Object.entries(SERVICES).map(([k, v]) => [k, { name: v.name, code: v.code, icon: state.icons[k] || '' }])), icons: undefined, colors: COLORS, patterns: PATTERNS, open: state.accounts.filter(a => views.has(a.id)).map(a => ({ id: a.id, loading: views.get(a.id).webContents.isLoading(), error: views.get(a.id).failed || '' })) });
 }
 // When you switch accounts, the new page glides in from the right.
 let shift = 0, glide = null;
@@ -126,26 +129,28 @@ function go(id, url) {
     wc.on('did-start-loading', push);
     wc.on('did-stop-loading', () => { push(); identify(id); brief(id); });
     wc.on('did-navigate-in-page', () => { identify(id); brief(id); });
+    wc.on('page-favicon-updated', (_e, urls) => icon(id, urls));
     wc.on('did-fail-load', (_e, code, desc, _u, main) => { if (main && code !== -3) { v.failed = desc || 'Page did not load'; layout(); push(); } });
     wc.on('render-process-gone', (_e, d) => { if (d.reason !== 'clean-exit') { v.failed = 'This page stopped working'; layout(); push(); } });
-    url ||= HOME;
+    url ||= home(id);
   }
   if (url) { v.failed = ''; v.webContents.loadURL(url).catch(() => {}); }
   if (moved) slide();
   save(); layout(); push();
   if (!v.failed) v.webContents.focus();
 }
-// After sign-in, ask claude.ai (inside that account's own page) who is signed in, so the sidebar can name it.
+// After sign-in, ask the service (inside that account's own page) who is signed in, so the sidebar can name it.
 // These addresses are not a documented API: if they change, the account keeps a plain name that can be edited.
 const timers = new Map();
 function identify(id) {
   clearTimeout(timers.get(id));
   timers.set(id, setTimeout(async () => {
     const wc = views.get(id)?.webContents;
-    if (!wc || wc.isDestroyed() || !isClaude(wc.getURL(), HOME)) return;
+    if (!wc || wc.isDestroyed() || !mine(id, wc.getURL())) return;
     let found = null;
     try {
-      const text = await wc.executeJavaScriptInIsolatedWorld(7, [{ code: `(async()=>{for(const p of ['/api/account','/api/bootstrap']){try{const r=await fetch(p,{credentials:'include'});if(r.ok){const t=await r.text();if(/"email(_address)?"/.test(t))return t}}catch{}}return ''})()` }]);
+      // Only the name and email leave the page. Anything else in the answer, such as a sign-in token, is dropped there.
+      const text = await wc.executeJavaScriptInIsolatedWorld(7, [{ code: `(async()=>{const pick=o=>o&&typeof o==='object'?{email:o.email_address||o.email,display_name:o.display_name,full_name:o.full_name,name:o.name}:null;for(const p of ${JSON.stringify(SERVICES[acc(id).service].who)}){try{const r=await fetch(p,{credentials:'include'});if(r.ok){const j=await r.json();for(const o of [j,j?.account,j?.user]){const w=pick(o);if(typeof w?.email==='string')return JSON.stringify(w)}}}catch{}}return ''})()` }]);
       found = text && findWho(JSON.parse(text));
     } catch {}
     const a = acc(id);
@@ -161,15 +166,32 @@ function brief(id, wait = 3500) {
   clearTimeout(briefTimers.get(id));
   briefTimers.set(id, setTimeout(async () => {
     const wc = views.get(id)?.webContents;
-    if (!wc || wc.isDestroyed() || !isClaude(wc.getURL(), HOME)) return;
+    if (!wc || wc.isDestroyed() || !mine(id, wc.getURL())) return;
     let links = [];
     try { links = await wc.executeJavaScriptInIsolatedWorld(7, [{ code: `[...document.querySelectorAll('nav a[href],aside a[href]')].slice(0,300).map(a=>({url:a.href,title:(a.innerText||a.getAttribute('aria-label')||'').trim()}))` }]); } catch {}
     const a = acc(id);
     if (!a) return;
-    const next = mergeBrief(a.brief, cleanBrief({ at: Date.now(), items: links }, HOME));
+    const next = mergeBrief(a.brief, cleanBrief({ at: Date.now(), items: links }, a.service, HOMES[a.service]));
     if (next.at === a.brief.at) return;
     a.brief = next; save(); push();
   }, wait));
+}
+// Each account shows its service's own icon, the same one a browser tab shows. It is fetched from the site, not shipped with the app.
+async function icon(id, urls) {
+  const a = acc(id), wc = views.get(id)?.webContents;
+  if (!a || state.icons[a.service] || !wc || !mine(id, wc.getURL())) return;
+  for (const u of [...urls].sort((x, y) => /\.svg/.test(y) - /\.svg/.test(x))) {
+    try {
+      let data = u;
+      if (!u.startsWith('data:')) {
+        const r = await sessionFor(id).fetch(u);
+        if (!r.ok) continue;
+        data = `data:${(r.headers.get('content-type') || '').split(';')[0].trim()};base64,${Buffer.from(await r.arrayBuffer()).toString('base64')}`;
+      }
+      if (!cleanIcon(data)) continue;
+      state.icons[a.service] = data; save(); push(); return;
+    } catch {}
+  }
 }
 function dashboard() {
   dash = !dash; layout(); push();
@@ -182,7 +204,7 @@ function sleep(id) {
   win.contentView.removeChildView(v);
   v.webContents.close();
 }
-function reload() { const v = views.get(state.active); if (!v) return go(state.active); const u = v.webContents.getURL(); v.failed ? go(state.active, isWeb(u) ? u : HOME) : v.webContents.reload(); }
+function reload() { const v = views.get(state.active); if (!v) return go(state.active); const u = v.webContents.getURL(); v.failed ? go(state.active, isWeb(u) ? u : home(state.active)) : v.webContents.reload(); }
 function toggle() { state.narrow = !state.narrow; save(); layout(); push(); }
 
 function handle(name, fn) {
@@ -191,9 +213,9 @@ function handle(name, fn) {
 }
 handle('ready', () => push());
 handle('go', id => go(String(id)));
-handle('home', id => go(String(id), HOME));
+handle('home', id => go(String(id), home(String(id))));
 handle('dashboard', dashboard);
-handle('open', (id, url) => { if (isClaude(String(url), HOME)) go(String(id), String(url)); });
+handle('open', (id, url) => { if (mine(String(id), String(url))) go(String(id), String(url)); });
 handle('reload', reload);
 handle('toggle', toggle);
 handle('look', l => { state.look = cleanLook({ ...state.look, ...l }); buttons(); save(); layout(); push(); });
@@ -208,7 +230,9 @@ handle('order', ids => { state.accounts = reorder(state.accounts, ids); save(); 
 handle('sleep', id => { sleep(String(id)); push(); });
 handle('link', u => {
   u = String(u).trim();
-  if (!isClaude(u, HOME)) return 'That is not a claude.ai link.';
+  const s = SERVICES[acc(state.active)?.service];
+  if (!s) return 'Add an account first.';
+  if (!mine(state.active, u)) return `That is not a ${s.host} link, and this is a ${s.name} account.`;
   go(state.active, u); return '';
 });
 handle('save', a => {
@@ -217,8 +241,9 @@ handle('save', a => {
   Object.assign(old, cleanAccount({ ...old, name: a.name, note: a.note, color: a.color, pattern: a.pattern, badge: a.badge, photo: a.photo }));
   save(); push(); return '';
 });
-handle('add', () => {
-  const used = state.accounts.map(a => a.color), c = cleanAccount({ id: 'acc' + Date.now().toString(36), color: COLORS.find(x => !used.includes(x)) || COLORS[state.accounts.length % COLORS.length] });
+handle('add', service => {
+  if (!Object.hasOwn(SERVICES, service)) return;
+  const used = state.accounts.map(a => a.color), c = cleanAccount({ service, id: 'acc' + Date.now().toString(36), color: COLORS.find(x => !used.includes(x)) || COLORS[state.accounts.length % COLORS.length] });
   state.accounts.push(c); go(c.id);
 });
 handle('remove', async id => {
