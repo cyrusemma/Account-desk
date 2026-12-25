@@ -2,6 +2,28 @@ const $ = i => document.getElementById(i);
 let s = null, editing = null, color = '', pattern = 'plain', photo = '';
 const act = () => s.accounts.find(a => a.id === s.active);
 const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+// Drag an account up or down, or press Alt with the up or down arrow.
+let held = '';
+const move = (id, target, after) => {
+  const ids = s.accounts.map(a => a.id).filter(x => x !== id), at = ids.indexOf(target);
+  if (at < 0) return;
+  ids.splice(at + (after ? 1 : 0), 0, id); desk.order(ids);
+};
+function arrange(li, id) {
+  const clear = () => document.querySelectorAll('.up,.down').forEach(e => e.classList.remove('up', 'down'));
+  const below = e => { const r = li.getBoundingClientRect(); return e.clientY > r.top + r.height / 2; };
+  li.draggable = true;
+  li.ondragstart = e => { held = id; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', ''); li.classList.add('held'); };
+  li.ondragover = e => { if (!held || held === id) return; e.preventDefault(); clear(); li.classList.add(below(e) ? 'down' : 'up'); };
+  li.ondrop = e => { e.preventDefault(); const h = held; held = ''; clear(); if (h && h !== id) move(h, id, below(e)); };
+  li.ondragend = () => { held = ''; clear(); draw(); };
+  li.onkeydown = e => {
+    if (!e.altKey || !/^Arrow(Up|Down)$/.test(e.key)) return;
+    e.preventDefault();
+    const i = s.accounts.findIndex(a => a.id === id), down = e.key === 'ArrowDown', t = s.accounts[i + (down ? 1 : -1)];
+    if (t) move(id, t.id, down);
+  };
+}
 function draw() {
   const a = act(), o = Object.fromEntries(s.open.map(v => [v.id, v]));
   if ($('f').hidden) look(a || { color: '#d8d2c8' });
@@ -10,14 +32,15 @@ function draw() {
   $('note').textContent = a ? a.email || 'Sign in on the right. The name fills in by itself.' : 'Press Add account to start.';
   $('ver').textContent = 'Version ' + s.version;
   $('upd').hidden = !s.update; $('upd').textContent = s.narrow ? 'Update' : `Restart to update to ${s.update}`;
-  $('nar').textContent = s.narrow ? 'Widen' : 'Narrow';
+  $('nar').textContent = s.narrow ? 'Wide' : 'Icons';
+  document.body.style.setProperty('--w', s.width + 'px');
   const focused = document.activeElement?.dataset?.id;
-  $('list').replaceChildren(...s.accounts.map((c, i) => {
+  if (!held) $('list').replaceChildren(...s.accounts.map((c, i) => {
     const li = el('li'), b = el('button'), t = el('span', 't'), k = el('span', 'i', c.badge || [...c.label][0].toUpperCase());
     k.style.setProperty('--a', c.color); b.dataset.id = c.id; b.title = c.label + (i < 9 ? ` (Ctrl+${i + 1})` : '');
     t.append(el('b', '', c.label), el('span', '', o[c.id]?.error ? 'Not loading' : o[c.id]?.loading ? 'Loading…' : c.note || c.email || 'Not signed in yet'));
     b.append(k, t); b.setAttribute('aria-label', c.label); if (c.id === s.active) b.setAttribute('aria-current', 'true');
-    b.onclick = () => desk.go(c.id); li.append(b); return li;
+    b.onclick = () => desk.go(c.id); li.append(b); arrange(li, c.id); return li;
   }));
   if (focused) $('list').querySelector(`[data-id="${focused}"]`)?.focus();
   for (const i of ['edit', 'open', 'start', 'rel', 'slp']) $(i).disabled = !a;
@@ -60,5 +83,12 @@ $('file').onchange = async () => {
   } catch { $('err').textContent = 'That picture could not be opened. Try a JPG or PNG.'; }
   finally { URL.revokeObjectURL(url); }
 };
+const grip = $('grip');
+let pulling = false;
+grip.onpointerdown = e => { if (e.button) return; pulling = true; grip.setPointerCapture(e.pointerId); grip.classList.add('on'); };
+grip.onpointermove = e => { if (pulling) desk.width(e.clientX); };
+grip.onpointerup = grip.onpointercancel = e => { if (!pulling) return; pulling = false; grip.classList.remove('on'); desk.width(s.narrow ? 0 : s.width, true); };
+grip.ondblclick = () => desk.toggle();
+grip.onkeydown = e => { if (e.key === 'ArrowLeft') desk.width((s.narrow ? 0 : s.width) - 20, true); if (e.key === 'ArrowRight') desk.width(s.narrow ? 180 : s.width + 20, true); };
 desk.onState(n => { const nar = n.narrow && !s?.narrow; if (s && n.active !== s.active) show(); s = n; if (nar) show(); draw(); });
 desk.ready();

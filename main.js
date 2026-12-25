@@ -3,18 +3,18 @@ const { app, BaseWindow, WebContentsView, Menu, ipcMain, session, shell, dialog 
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
-const { isClaude, isWeb, cleanAccount, findWho, label, COLORS, PATTERNS } = require('./lib');
+const { isClaude, isWeb, cleanAccount, findWho, label, reorder, cleanWidth, COLORS, PATTERNS, NARROW, SNAP } = require('./lib');
 
 // HOME can only be overridden when running from source, for tests.
 const HOME = (!app.isPackaged && process.env.DESK_HOME) || 'https://claude.ai/';
-const WIDE = 264, NARROW = 76, STRIP = 6;
+const STRIP = 6;
 const UI = pathToFileURL(path.join(__dirname, 'ui.html')).href;
 const FILE = () => path.join(app.getPath('userData'), 'accounts.json');
 
 let win, ui, state, update = '';
 const views = new Map(); // account id -> WebContentsView
 
-const first = () => ({ v: 2, accounts: [cleanAccount({ id: 'acc1' })], active: 'acc1', narrow: false });
+const first = () => ({ v: 2, accounts: [cleanAccount({ id: 'acc1' })], active: 'acc1', narrow: false, width: cleanWidth() });
 const nameOf = id => { const i = state.accounts.findIndex(a => a.id === id); return i < 0 ? '' : label(state.accounts[i], i); };
 function load() {
   try {
@@ -23,7 +23,7 @@ function load() {
     // Version 1 began with four made-up names: keep only the ones that were opened, and let sign-in name them.
     if (!s.v) accounts = accounts.filter(a => fs.existsSync(path.join(app.getPath('userData'), 'Partitions', a.id))).map(a => ({ ...a, name: '' }));
     if (!accounts.length && !s.v) return first();
-    return { v: 2, accounts, active: accounts.some(a => a.id === s.active) ? s.active : accounts[0]?.id || '', narrow: !!s.narrow, bounds: s.bounds };
+    return { v: 2, accounts, active: accounts.some(a => a.id === s.active) ? s.active : accounts[0]?.id || '', narrow: !!s.narrow, width: cleanWidth(s.width), bounds: s.bounds };
   } catch (e) {
     if (e.code !== 'ENOENT') try { fs.copyFileSync(FILE(), FILE() + '.damaged'); } catch {}
     return first();
@@ -86,7 +86,7 @@ function push() {
 }
 function layout() {
   if (!win || win.isDestroyed()) return;
-  const [w, h] = win.getContentSize(), side = state.narrow ? NARROW : WIDE;
+  const [w, h] = win.getContentSize(), side = state.narrow ? NARROW : Math.min(state.width, w - 320);
   ui.setBounds({ x: 0, y: 0, width: w, height: h });
   for (const [id, v] of views) {
     v.setBounds({ x: side, y: STRIP, width: Math.max(0, w - side), height: Math.max(0, h - STRIP) });
@@ -152,6 +152,14 @@ handle('go', id => go(String(id)));
 handle('home', id => go(String(id), HOME));
 handle('reload', reload);
 handle('toggle', toggle);
+handle('width', (w, done) => {
+  const narrow = !(w >= SNAP), changed = narrow !== state.narrow || (!narrow && cleanWidth(w) !== state.width);
+  state.narrow = narrow;
+  if (!narrow) state.width = cleanWidth(w);
+  if (changed) { layout(); push(); }
+  if (done) save();
+});
+handle('order', ids => { state.accounts = reorder(state.accounts, ids); save(); push(); });
 handle('sleep', id => { sleep(String(id)); push(); });
 handle('link', u => {
   u = String(u).trim();

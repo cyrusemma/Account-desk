@@ -25,4 +25,12 @@ function findWho(o, depth = 0) {
   return null;
 }
 const label = (a, i) => a.name || a.who || a.email || (i > 0 ? 'New account' : 'My account');
-module.exports = { PATTERNS, findWho, label, COLORS, isWeb, isClaude, cleanAccount };
+// The sidebar can be pulled to any width; pulled small enough, it snaps to icons only.
+const WIDE = 264, NARROW = 64, MAX = 440, SNAP = 170;
+const cleanWidth = w => Number.isFinite(w) && w >= SNAP ? Math.min(MAX, Math.round(w)) : WIDE;
+// Applies a new order, ignoring unknown ids and keeping any account that was left out.
+function reorder(accounts, ids) {
+  const want = [...new Set(Array.isArray(ids) ? ids : [])].map(id => accounts.find(a => a.id === id)).filter(Boolean);
+  return [...want, ...accounts.filter(a => !want.includes(a))];
+}
+module.exports = { NARROW, SNAP, cleanWidth, reorder, PATTERNS, findWho, label, COLORS, isWeb, isClaude, cleanAccount };
