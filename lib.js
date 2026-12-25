@@ -13,5 +13,13 @@ function cleanAccount(a) {
   // name is what the user typed; while it is empty the sidebar shows the signed-in name or email.
   return { id, name: String(a.name || '').trim().slice(0, 60), who: String(a.who || '').slice(0, 80), email: String(a.email || '').slice(0, 200), color: COLORS.includes(a.color) ? a.color : COLORS[0], note: String(a.note || '').trim().slice(0, 300) };
 }
+// Finds the signed-in person in whatever shape the account data has.
+function findWho(o, depth = 0) {
+  if (!o || typeof o !== 'object' || depth > 4) return null;
+  const email = o.email_address || o.email;
+  if (typeof email === 'string' && /^[^\s@]+@[^\s@]+$/.test(email)) return { email, who: [o.display_name, o.full_name, o.name].find(x => typeof x === 'string' && x.trim())?.trim() || '' };
+  for (const k of ['account', 'user', 'data']) { const r = findWho(o[k], depth + 1); if (r) return r; }
+  return null;
+}
 const label = (a, i) => a.name || a.who || a.email || (i > 0 ? 'New account' : 'My account');
-module.exports = { label, COLORS, isWeb, isClaude, cleanAccount };
+module.exports = { findWho, label, COLORS, isWeb, isClaude, cleanAccount };

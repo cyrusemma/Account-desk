@@ -3,7 +3,7 @@ const { app, BaseWindow, WebContentsView, Menu, ipcMain, session, shell, dialog 
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
-const { isClaude, isWeb, cleanAccount, label, COLORS } = require('./lib');
+const { isClaude, isWeb, cleanAccount, findWho, label, COLORS } = require('./lib');
 
 // HOME can only be overridden when running from source, for tests.
 const HOME = (!app.isPackaged && process.env.DESK_HOME) || 'https://claude.ai/';
@@ -104,7 +104,8 @@ function go(id, url) {
     const wc = v.webContents;
     guard(wc, id);
     wc.on('did-start-loading', push);
-    wc.on('did-stop-loading', push);
+    wc.on('did-stop-loading', () => { push(); identify(id); });
+    wc.on('did-navigate-in-page', () => identify(id));
     wc.on('did-fail-load', (_e, code, desc, _u, main) => { if (main && code !== -3) { v.failed = desc || 'Page did not load'; layout(); push(); } });
     wc.on('render-process-gone', (_e, d) => { if (d.reason !== 'clean-exit') { v.failed = 'This page stopped working'; layout(); push(); } });
     url ||= HOME;
@@ -112,6 +113,25 @@ function go(id, url) {
   if (url) { v.failed = ''; v.webContents.loadURL(url).catch(() => {}); }
   save(); layout(); push();
   if (!v.failed) v.webContents.focus();
+}
+// After sign-in, ask claude.ai (inside that account's own page) who is signed in, so the sidebar can name it.
+// These addresses are not a documented API: if they change, the account keeps a plain name that can be edited.
+const timers = new Map();
+function identify(id) {
+  clearTimeout(timers.get(id));
+  timers.set(id, setTimeout(async () => {
+    const wc = views.get(id)?.webContents;
+    if (!wc || wc.isDestroyed() || !isClaude(wc.getURL(), HOME)) return;
+    let found = null;
+    try {
+      const text = await wc.executeJavaScriptInIsolatedWorld(7, [{ code: `(async()=>{for(const p of ['/api/account','/api/bootstrap']){try{const r=await fetch(p,{credentials:'include'});if(r.ok){const t=await r.text();if(/"email(_address)?"/.test(t))return t}}catch{}}return ''})()` }]);
+      found = text && findWho(JSON.parse(text));
+    } catch {}
+    const a = acc(id);
+    if (!found || !a || (a.email === found.email && a.who === found.who)) return;
+    Object.assign(a, cleanAccount({ ...a, ...found }));
+    save(); push();
+  }, 1200));
 }
 function sleep(id) {
   const v = views.get(id);

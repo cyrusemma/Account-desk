@@ -7,7 +7,7 @@ function draw() {
   document.body.style.setProperty('--c', a?.color || '#d8d2c8');
   document.body.classList.toggle('narrow', s.narrow);
   $('name').textContent = a?.label || 'No accounts';
-  $('note').textContent = a ? a.email || 'Sign in on the right, then use Edit to name it.' : 'Press Add account to start.';
+  $('note').textContent = a ? a.email || 'Sign in on the right. The name fills in by itself.' : 'Press Add account to start.';
   $('nar').textContent = s.narrow ? 'Widen' : 'Narrow';
   const focused = document.activeElement?.dataset?.id;
   $('list').replaceChildren(...s.accounts.map((c, i) => {
