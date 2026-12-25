@@ -1,8 +1,13 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Account Desk</title>
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; img-src data: blob:">
 <style>
 *{box-sizing:border-box;min-width:0}html,body{height:100%}
 body{margin:0;font:15px/1.4 "Segoe UI",system-ui,sans-serif;color:#141210;background:var(--c,#ffd23f);display:flex;transition:background .18s}
+[data-p=dots]{background-image:radial-gradient(#14121026 22%,#0000 24%);background-size:18px 18px}
+[data-p=stripes]{background-image:repeating-linear-gradient(135deg,#14121017 0 10px,#0000 10px 24px)}
+[data-p=grid]{background-image:linear-gradient(#1412101f 1px,#0000 1px),linear-gradient(90deg,#1412101f 1px,#0000 1px);background-size:20px 20px}
+[data-p=waves]{background-image:radial-gradient(circle at 50% 100%,#0000 30%,#1412101c 31% 42%,#0000 43%);background-size:32px 18px}
+[data-p=rays]{background-image:repeating-conic-gradient(from 0deg at 0 0,#14121017 0 5deg,#0000 5deg 10deg)}
 aside{width:264px;height:100%;display:flex;flex-direction:column;padding:16px 12px 12px}
 button,input,textarea{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none;border-radius:8px}
 :focus-visible{outline:3px solid #141210;outline-offset:1px}
@@ -18,8 +23,9 @@ h1{font-size:25px;line-height:1.1;font-weight:800;letter-spacing:-.02em;margin:0
 .bar button,form button{min-height:36px;padding:4px 10px;font-weight:650}.bar button:hover{background:#ffffff59}
 form{flex:1;overflow-y:auto;padding:0 6px}label{display:block;font-weight:650;margin-bottom:12px}
 input,textarea{display:block;width:100%;margin-top:4px;padding:9px;border:2px solid #141210;border-radius:8px;background:#fff;font-weight:400}
-#sw{display:flex;gap:6px;margin-bottom:16px}#sw button{width:32px;height:32px;min-height:0;padding:0;border:2px solid #141210;background:var(--a)}#sw [aria-pressed=true]{box-shadow:0 0 0 3px #fff,0 0 0 5px #141210}
+#sw,#pt{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}#pt button{width:48px;height:36px;min-height:0;padding:0;border:2px solid #141210;background-color:var(--k)}#pt [aria-pressed=true]{box-shadow:0 0 0 3px #fff,0 0 0 5px #141210}#pt{margin-bottom:12px}.cap{font-weight:650;margin:0 0 6px}form .file{border:2px solid #141210;margin-bottom:12px}#sw button{width:32px;height:32px;min-height:0;padding:0;border:2px solid #141210;background:var(--a)}#sw [aria-pressed=true]{box-shadow:0 0 0 3px #fff,0 0 0 5px #141210}
 .pri{background:#141210;color:#fff}#err,#lerr{font-weight:650;margin:0 0 10px}
+body[data-p=photo] aside{background:linear-gradient(color-mix(in srgb,var(--c) 82%,#0000) 0 0),var(--photo) center/cover}
 #main{flex:1;margin-top:6px;background:#141210;color:#fff;display:grid;place-content:center;text-align:center;padding:30px}#main p{margin:0 0 14px;font-size:18px}#main button{background:#fff;color:#141210;padding:10px 18px;font-weight:650;justify-self:center}
 [hidden]{display:none!important}
 .narrow aside{width:76px;padding-inline:8px}.narrow h1,.narrow #note,.narrow .t,.narrow .w{display:none}.narrow #list button{justify-content:center}.narrow .bar button{width:100%;padding:4px 0;font-size:13px}
@@ -27,7 +33,7 @@ input,textarea{display:block;width:100%;margin-top:4px;padding:9px;border:2px so
 </style></head><body>
 <aside><div id="home" style="display:contents"><h1 id="name"></h1><p id="note"></p><ul id="list"></ul>
 <button id="add">Add account</button><div class="bar"><button id="edit" class="w">Edit</button><button id="open" class="w">Paste link</button><button id="start" class="w">Home</button><button id="rel" class="w">Reload</button><button id="slp" class="w" title="Close this page to free memory. You stay signed in.">Sleep</button><button id="nar">Narrow</button></div></div>
-<form id="f" hidden><h1 id="ft" style="margin:0 0 16px"></h1><label>Name<input id="n" maxlength="60" placeholder="Uses the signed-in name"></label><label>Working on<textarea id="o" rows="3" maxlength="300" placeholder="What this account is for"></textarea></label><div id="sw" role="group" aria-label="Colour"></div><p id="err" role="alert"></p><button class="pri">Save</button> <button type="button" class="x">Cancel</button> <button type="button" id="del">Remove</button></form>
+<form id="f" hidden><h1 id="ft" style="margin:0 0 16px"></h1><label>Name<input id="n" maxlength="60" placeholder="Uses the signed-in name"></label><label>Working on<textarea id="o" rows="3" maxlength="300" placeholder="What this account is for"></textarea></label><label>Badge<input id="b" maxlength="16" placeholder="A letter, number or emoji"></label><p class="cap">Colour</p><div id="sw" role="group" aria-label="Colour"></div><p class="cap">Background</p><div id="pt" role="group" aria-label="Background"></div><button type="button" class="file" id="pick">Use a photo</button> <button type="button" id="nopic">Remove photo</button><input type="file" id="file" accept="image/*" hidden><p id="err" role="alert"></p><button class="pri">Save</button> <button type="button" class="x">Cancel</button> <button type="button" id="del">Remove</button></form>
 <form id="l" hidden><h1 style="margin:0 0 10px">Paste a Claude link</h1><p>Use this for a sign-in link from your email, or any chat link. It opens in <b id="who"></b>.</p><label>Link<input id="u" placeholder="https://claude.ai/…"></label><p id="lerr" role="alert"></p><button class="pri">Open link</button> <button type="button" class="x">Cancel</button></form></aside>
 <div id="main"><p id="msg">Opening…</p><button id="act" hidden>Try again</button></div>
 <script src="ui.js"></script></body></html>

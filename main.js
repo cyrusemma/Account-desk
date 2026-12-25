@@ -3,7 +3,7 @@ const { app, BaseWindow, WebContentsView, Menu, ipcMain, session, shell, dialog 
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
-const { isClaude, isWeb, cleanAccount, findWho, label, COLORS } = require('./lib');
+const { isClaude, isWeb, cleanAccount, findWho, label, COLORS, PATTERNS } = require('./lib');
 
 // HOME can only be overridden when running from source, for tests.
 const HOME = (!app.isPackaged && process.env.DESK_HOME) || 'https://claude.ai/';
@@ -82,7 +82,7 @@ function guard(wc, id) {
 
 function push() {
   if (!ui || ui.webContents.isDestroyed()) return;
-  ui.webContents.send('state', { ...state, bounds: undefined, accounts: state.accounts.map((a, i) => ({ ...a, label: label(a, i) })), colors: COLORS, open: state.accounts.filter(a => views.has(a.id)).map(a => ({ id: a.id, loading: views.get(a.id).webContents.isLoading(), error: views.get(a.id).failed || '' })) });
+  ui.webContents.send('state', { ...state, bounds: undefined, accounts: state.accounts.map((a, i) => ({ ...a, label: label(a, i) })), colors: COLORS, patterns: PATTERNS, open: state.accounts.filter(a => views.has(a.id)).map(a => ({ id: a.id, loading: views.get(a.id).webContents.isLoading(), error: views.get(a.id).failed || '' })) });
 }
 function layout() {
   if (!win || win.isDestroyed()) return;
@@ -161,7 +161,7 @@ handle('link', u => {
 handle('save', a => {
   const old = acc(String(a?.id));
   if (!old) return 'That account is no longer here.';
-  Object.assign(old, cleanAccount({ ...old, name: a.name, note: a.note, color: a.color }));
+  Object.assign(old, cleanAccount({ ...old, name: a.name, note: a.note, color: a.color, pattern: a.pattern, badge: a.badge, photo: a.photo }));
   save(); push(); return '';
 });
 handle('add', () => {
