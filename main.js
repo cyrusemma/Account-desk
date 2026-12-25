@@ -3,13 +3,15 @@ const { app, BaseWindow, WebContentsView, Menu, ipcMain, session, shell, dialog,
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
-const { fanSpots, SERVICES, belongs, cleanIcon, isWeb, cleanAccount: clean, cleanBrief, mergeBrief, cleanLook, THEMES, findWho, label, reorder, grouped, cleanWidth, COLORS, PATTERNS, NARROW, SNAP } = require('./lib');
+const { hostOf, cleanSite, cleanLast, fanSpots, SERVICES, belongs, cleanIcon, isWeb, cleanAccount: clean, cleanBrief, mergeBrief, cleanLook, THEMES, findWho, label, reorder, grouped, cleanWidth, COLORS, PATTERNS, NARROW, SNAP } = require('./lib');
 
 // These can only be overridden when running from source, for tests.
 const fake = v => !app.isPackaged && process.env[v];
-const HOMES = { claude: fake('DESK_HOME') || SERVICES.claude.home, chatgpt: fake('DESK_HOME_CHATGPT') || SERVICES.chatgpt.home };
+const HOMES = { claude: fake('DESK_HOME') || SERVICES.claude.home, chatgpt: fake('DESK_HOME_CHATGPT') || SERVICES.chatgpt.home, gemini: fake('DESK_HOME_GEMINI') || SERVICES.gemini.home, other: fake('DESK_HOME_OTHER') || '' };
 const cleanAccount = a => clean(a, HOMES);
-const home = id => HOMES[acc(id)?.service || 'claude'];
+const homeOf = a => HOMES[a.service] || a.site;
+const home = id => homeOf(acc(id) || { service: 'claude' });
+const iconKey = a => a.service === 'other' ? hostOf(a.site) : a.service;
 const mine = (id, url) => belongs(url, acc(id)?.service, home(id)); // is this address the account's own service?
 const TOP = 40; // our own title bar
 const UI = pathToFileURL(path.join(__dirname, 'ui.html')).href;
@@ -29,7 +31,7 @@ function load() {
     if (!s.v) accounts = accounts.filter(a => fs.existsSync(path.join(app.getPath('userData'), 'Partitions', a.id))).map(a => ({ ...a, name: '' }));
     if (!accounts.length && !s.v) return first();
     accounts = grouped(accounts);
-    return { v: 2, accounts, active: accounts.some(a => a.id === s.active) ? s.active : accounts[0]?.id || '', narrow: !!s.narrow, tuck: !!s.tuck && accounts.length > 0, width: cleanWidth(s.width), look: cleanLook(s.look), icons: Object.fromEntries(Object.keys(SERVICES).map(k => [k, cleanIcon(s.icons?.[k])])), bounds: s.bounds };
+    return { v: 2, accounts, active: accounts.some(a => a.id === s.active) ? s.active : accounts[0]?.id || '', narrow: !!s.narrow, tuck: !!s.tuck && accounts.length > 0, width: cleanWidth(s.width), look: cleanLook(s.look), icons: Object.fromEntries(Object.entries(s.icons || {}).filter(([k]) => /^[a-z0-9.-]{1,120}$/.test(k)).slice(0, 60).map(([k, v]) => [k, cleanIcon(v)])), bounds: s.bounds };
   } catch (e) {
     if (e.code !== 'ENOENT') try { fs.copyFileSync(FILE(), FILE() + '.damaged'); } catch {}
     return first();
@@ -91,7 +93,7 @@ const calm = () => { try { return systemPreferences.getAnimationSettings().prefe
 const spots = () => { const [w, h] = win.getContentSize(); return fanSpots(state.accounts.map(a => a.service), w, h - TOP); };
 function push() {
   if (!ui || ui.webContents.isDestroyed()) return;
-  const now = { ...state, bounds: undefined, version: app.getVersion(), update, dash, away, calm: calm(), accounts: state.accounts.map((a, i) => ({ ...a, label: label(a, i) })), services: Object.fromEntries(Object.entries(SERVICES).map(([k, v]) => [k, { name: v.name, code: v.code, icon: state.icons[k] || '' }])), icons: undefined, colors: COLORS, patterns: PATTERNS, open: state.accounts.filter(a => views.has(a.id)).map(a => ({ id: a.id, loading: views.get(a.id).webContents.isLoading(), error: views.get(a.id).failed || '' })), fanOpen, fan: spots() };
+  const now = { ...state, bounds: undefined, version: app.getVersion(), update, dash, away, calm: calm(), accounts: state.accounts.map((a, i) => ({ ...a, label: label(a, i), kind: a.service === 'other' ? hostOf(a.site) : SERVICES[a.service].name, icon: state.icons[iconKey(a)] || '' })), services: Object.fromEntries(Object.entries(SERVICES).map(([k, v]) => [k, { name: v.name, code: v.code, icon: state.icons[k] || '' }])), icons: undefined, colors: COLORS, patterns: PATTERNS, open: state.accounts.filter(a => views.has(a.id)).map(a => ({ id: a.id, loading: views.get(a.id).webContents.isLoading(), error: views.get(a.id).failed || '' })), fanOpen, fan: spots() };
   ui.webContents.send('state', now);
   if (!fan.webContents.isDestroyed()) fan.webContents.send('state', now);
 }
@@ -135,8 +137,9 @@ function go(id, url) {
     const wc = v.webContents;
     guard(wc, id);
     wc.on('did-start-loading', push);
-    wc.on('did-stop-loading', () => { push(); identify(id); brief(id); });
-    wc.on('did-navigate-in-page', () => { identify(id); brief(id); });
+    wc.on('did-stop-loading', () => { push(); identify(id); brief(id); recent(id); });
+    wc.on('did-navigate-in-page', () => { identify(id); brief(id); recent(id); });
+    wc.on('page-title-updated', () => recent(id));
     wc.on('page-favicon-updated', (_e, urls) => icon(id, urls));
     wc.on('did-fail-load', (_e, code, desc, _u, main) => { if (main && code !== -3) { v.failed = desc || 'Page did not load'; layout(); push(); } });
     wc.on('render-process-gone', (_e, d) => { if (d.reason !== 'clean-exit') { v.failed = 'This page stopped working'; layout(); push(); } });
@@ -158,7 +161,7 @@ function identify(id) {
     let found = null;
     try {
       // Only the name and email leave the page. Anything else in the answer, such as a sign-in token, is dropped there.
-      const text = await wc.executeJavaScriptInIsolatedWorld(7, [{ code: `(async()=>{const pick=o=>o&&typeof o==='object'?{email:o.email_address||o.email,display_name:o.display_name,full_name:o.full_name,name:o.name}:null;for(const p of ${JSON.stringify(SERVICES[acc(id).service].who)}){try{const r=await fetch(p,{credentials:'include'});if(r.ok){const j=await r.json();for(const o of [j,j?.account,j?.user]){const w=pick(o);if(typeof w?.email==='string')return JSON.stringify(w)}}}catch{}}return ''})()` }]);
+      const text = await wc.executeJavaScriptInIsolatedWorld(7, [{ code: `(async()=>{const pick=o=>o&&typeof o==='object'?{email:o.email_address||o.email,display_name:o.display_name,full_name:o.full_name,name:o.name}:null;for(const p of ${JSON.stringify(SERVICES[acc(id).service].who)}){try{const r=await fetch(p,{credentials:'include'});if(r.ok){const j=await r.json();for(const o of [j,j?.account,j?.user]){const w=pick(o);if(typeof w?.email==='string')return JSON.stringify(w)}}}catch{}}const f=${JSON.stringify(SERVICES[acc(id).service].face || '')},l=f&&document.querySelector(f)?.getAttribute('aria-label'),e=l&&l.match(/[^\\s@()]+@[^\\s@()]+/);return e?JSON.stringify({email:e[0],name:l.slice(l.indexOf(':')+1,e.index).replace(/[\\s(]+$/,'').trim()}):''})()` }]);
       found = text && findWho(JSON.parse(text));
     } catch {}
     const a = acc(id);
@@ -176,10 +179,10 @@ function brief(id, wait = 3500) {
     const wc = views.get(id)?.webContents;
     if (!wc || wc.isDestroyed() || !mine(id, wc.getURL())) return;
     let links = [];
-    try { links = await wc.executeJavaScriptInIsolatedWorld(7, [{ code: `[...document.querySelectorAll('nav a[href],aside a[href]')].slice(0,300).map(a=>({url:a.href,title:(a.innerText||a.getAttribute('aria-label')||'').trim()}))` }]); } catch {}
+    try { links = await wc.executeJavaScriptInIsolatedWorld(7, [{ code: `[...document.querySelectorAll(${JSON.stringify(['nav a[href],aside a[href]', SERVICES[acc(id).service].menu].filter(Boolean).join(','))})].slice(0,300).map(a=>({url:a.href,title:(a.innerText||a.getAttribute('aria-label')||'').trim()}))` }]); } catch {}
     const a = acc(id);
     if (!a) return;
-    const next = mergeBrief(a.brief, cleanBrief({ at: Date.now(), items: links }, a.service, HOMES[a.service]));
+    const next = mergeBrief(a.brief, cleanBrief({ at: Date.now(), items: links }, a.service, homeOf(a)));
     if (next.at === a.brief.at) return;
     a.brief = next; save(); push();
   }, wait));
@@ -187,7 +190,7 @@ function brief(id, wait = 3500) {
 // Each account shows its service's own icon, the same one a browser tab shows. It is fetched from the site, not shipped with the app.
 async function icon(id, urls) {
   const a = acc(id), wc = views.get(id)?.webContents;
-  if (!a || state.icons[a.service] || !wc || !mine(id, wc.getURL())) return;
+  if (!a || state.icons[iconKey(a)] || !wc || !mine(id, wc.getURL())) return;
   for (const u of [...urls].sort((x, y) => /\.svg/.test(y) - /\.svg/.test(x))) {
     try {
       let data = u;
@@ -197,9 +200,22 @@ async function icon(id, urls) {
         data = `data:${(r.headers.get('content-type') || '').split(';')[0].trim()};base64,${Buffer.from(await r.arrayBuffer()).toString('base64')}`;
       }
       if (!cleanIcon(data)) continue;
-      state.icons[a.service] = data; save(); push(); return;
+      state.icons[iconKey(a)] = data; save(); push(); return;
     } catch {}
   }
+}
+// Remembers the chat you last had open in each account, so the sidebar can say what you were doing there.
+const lastTimers = new Map();
+function recent(id) {
+  clearTimeout(lastTimers.get(id));
+  lastTimers.set(id, setTimeout(() => {
+    const wc = views.get(id)?.webContents, a = acc(id);
+    if (!a || !wc || wc.isDestroyed() || wc.isLoading()) return;
+    const url = wc.getURL(), listed = a.brief.items.find(i => url.startsWith(i.url)), now = cleanLast({ url, title: listed?.title || wc.getTitle(), at: Date.now() }, a.service, homeOf(a));
+    // Right after moving to another chat the page can still carry the old title, so wait for the new one.
+    if (!now || (a.last && (now.url === a.last.url) === (now.title === a.last.title) && now.title === a.last.title) || (!listed && a.last && now.title === a.last.title)) return;
+    a.last = now; save(); push();
+  }, 1500));
 }
 function dashboard() {
   spring(false);
@@ -264,7 +280,7 @@ handle('link', u => {
   u = String(u).trim();
   const s = SERVICES[acc(state.active)?.service];
   if (!s) return 'Add an account first.';
-  if (!mine(state.active, u)) return `That is not a ${s.host} link, and this is a ${s.name} account.`;
+  if (!mine(state.active, u)) return acc(state.active).service === 'other' ? `That link does not belong to ${hostOf(acc(state.active).site)}.` : `That is not a ${s.host} link, and this is a ${s.name} account.`;
   go(state.active, u); return '';
 });
 handle('save', a => {
@@ -273,15 +289,16 @@ handle('save', a => {
   Object.assign(old, cleanAccount({ ...old, name: a.name, note: a.note, color: a.color, pattern: a.pattern, badge: a.badge, photo: a.photo }));
   save(); push(); return '';
 });
-handle('add', service => {
-  if (!Object.hasOwn(SERVICES, service)) return;
-  const used = state.accounts.map(a => a.color), c = cleanAccount({ service, id: 'acc' + Date.now().toString(36), color: COLORS.find(x => !used.includes(x)) || COLORS[state.accounts.length % COLORS.length] });
-  state.accounts = grouped([...state.accounts, c]); go(c.id);
+handle('add', (service, site) => {
+  if (!Object.hasOwn(SERVICES, service)) return 'Choose a service.';
+  if (service === 'other' && !cleanSite(site)) return 'Type a website address, like notion.so.';
+  const used = state.accounts.map(a => a.color), c = cleanAccount({ service, site, id: 'acc' + Date.now().toString(36), color: COLORS.find(x => !used.includes(x)) || COLORS[state.accounts.length % COLORS.length] });
+  state.accounts = grouped([...state.accounts, c]); go(c.id); return '';
 });
 handle('remove', async id => {
   const a = acc(String(id));
   if (!a) return false;
-  const r = await dialog.showMessageBox(win, { type: 'warning', buttons: ['Cancel', 'Remove account'], defaultId: 0, cancelId: 0, message: `Remove ${nameOf(a.id)} from this app?`, detail: 'This signs it out here and deletes its note. Your chats stay safe in your Claude account.' });
+  const r = await dialog.showMessageBox(win, { type: 'warning', buttons: ['Cancel', 'Remove account'], defaultId: 0, cancelId: 0, message: `Remove ${nameOf(a.id)} from this app?`, detail: 'This signs it out here and deletes its note. Nothing is deleted from the account itself.' });
   if (r.response !== 1) return false;
   sleep(a.id);
   await sessionFor(a.id).clearStorageData();

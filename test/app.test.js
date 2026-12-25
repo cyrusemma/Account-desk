@@ -2,19 +2,25 @@
 // Needs: npm install, then npm i --no-save playwright, then npm test
 const assert=require('assert');
 const {_electron}=require('playwright'),http=require('http'),fs=require('fs');const path=require('path'),os=require('os');const ROOT=path.join(__dirname,'..');const S=fs.mkdtempSync(path.join(os.tmpdir(),'desk-'))+path.sep;
-const {fanSpots,belongs,cleanBrief}=require('../lib.js');
+const {fanSpots,cleanSite,cleanLast,belongs,cleanBrief}=require('../lib.js');
 for(const [u,x] of [['https://claude.ai/chat/1',1],['https://claude.ai.evil.com/',0],['https://evilclaude.ai/',0],['http://claude.ai/',0],['https://claude.ai@evil.com/',0],['javascript:1',0]])if(belongs(u,'claude')!=!!x)throw Error('belongs is wrong for '+u);
 assert.equal(belongs('https://chatgpt.com/c/1','chatgpt'),true);assert.equal(belongs('https://chatgpt.com/c/1','claude'),false);assert.equal(belongs('https://claude.ai/chat/1','chatgpt'),false);
 assert.deepEqual(cleanBrief({items:['/c/67aaaaaa-1','/g/g-p-abc-trip/c/67bbbbbb','/g/g-p-abc-trip/project','/codex/tasks/task_e_123','/settings'].map(p=>({title:'x',url:'https://chatgpt.com'+p}))},'chatgpt').items.map(i=>i.kind),['chat','chat','project','code']);
+for(const [t,x] of [['notion.so','https://notion.so/'],['https://www.kimi.com/chat','https://www.kimi.com/chat'],['http://a.com',''],['javascript:1',''],['localhost',''],['file:///etc/passwd',''],['https://me@a.com',''],['192.168.1.1',''],['',''],['a.com:81','']])assert.equal(cleanSite(t),x,t);
+assert.equal(belongs('https://app.notion.so/x','other','https://www.notion.so/'),true);assert.equal(belongs('https://evilnotion.so/','other','https://notion.so/'),false);assert.equal(belongs('https://x.com/','other',''),false);
+assert.deepEqual(cleanBrief({items:['/app/0123456789abcdef','/gem/coding-partner','/app','/settings'].map(p=>({title:'x',url:'https://gemini.google.com'+p}))},'gemini').items.map(i=>i.kind),['chat','project']);
+assert.equal(cleanLast({title:'Trip plan - Claude',url:'https://claude.ai/chat/12345678',at:1},'claude').title,'Trip plan');assert.equal(cleanLast({title:'New chat',url:'https://claude.ai/chat/12345678'},'claude'),null);assert.equal(cleanLast({title:'Trip',url:'https://evil.com/chat/12345678'},'claude'),null);
 // Tucked-away bubbles must never overlap or leave their view, however many accounts there are.
-for(let n=1;n<=12;n++)for(let c=0;c<=n;c++)for(const [w,h] of [[720,440],[1280,780]]){const f=fanSpots(Array.from({length:n},(_,i)=>i<c?'claude':'chatgpt'),w,h);assert.equal(f.spots.length,n+2);assert.ok(f.width<=w&&f.height<=h);
+for(let n=1;n<=12;n++)for(let c=0;c<=n;c++)for(const [w,h] of [[720,440],[1280,780]]){const f=fanSpots(Array.from({length:n},(_,i)=>i<c?'claude':['chatgpt','gemini','other'][i%3]),w,h);assert.equal(f.spots.length,n+3);assert.ok(f.width<=w&&f.height<=h);
 f.spots.forEach((p,i)=>{assert.ok(p.x-p.d/2>=0&&p.y-p.d/2>=0&&p.x+p.d/2<=f.width&&p.y+p.d/2<=f.height,`bubble ${i} of ${n} is outside`);f.spots.slice(0,i).forEach(o=>assert.ok(Math.hypot(p.x-o.x,p.y-o.y)>=(p.d+o.d)/2,`bubbles touch with ${c} and ${n-c}`))})}
 const GPT=http.createServer((q,r)=>{if(q.url==='/api/auth/session'){r.setHeader('content-type','application/json');return r.end(JSON.stringify({user:{name:'Person Three',email:'three@example.com'},accessToken:'SECRET-TOKEN'}))}
 if(q.url==='/mark.svg'){r.setHeader('content-type','image/svg+xml');return r.end('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4"/></svg>')}
 r.setHeader('content-type','text/html');r.end('<link rel="icon" href="/mark.svg"><p id=w>gpt</p><nav><a href="/c/12345678">Trip ideas</a></nav>')}).listen(8124);
+const GEM=http.createServer((q,r)=>{r.setHeader('content-type','text/html');r.end('<title>Google Gemini</title><p id=w>gem</p><a aria-label="Google Account: Person Four  \n(four@example.com)" href="#">x</a><bard-sidenav><a href="/app/0123456789abcdef">Recipe ideas</a></bard-sidenav>')}).listen(8125);
+const OTH=http.createServer((q,r)=>{r.setHeader('content-type','text/html');r.end('<title>My board</title><p id=w>other</p>')}).listen(8126);
 const srv=http.createServer((q,r)=>{const c=q.headers.cookie||'';if(q.url.startsWith('/api/')){const w=c.match(/who=(\w+)/);if(!w||q.url!=='/api/bootstrap'){r.statusCode=403;return r.end('{}')}r.setHeader('content-type','application/json');return r.end(JSON.stringify({account:{email_address:w[1]+'@example.com',full_name:w[1]=='one'?'Person One':''}}))}const m=q.url.match(/login=(\w+)/);const who=m?m[1]:c.replace('who=','');if(m)r.setHeader('set-cookie','who='+m[1]+'; Max-Age=99999');r.setHeader('content-type','text/html');r.end('<title>x</title><body style="font:30px sans-serif;padding:60px"><p id=w>cookie:['+c+']</p>test page, not Claude<nav>'+(who?'<a href="/chat/aaaaaaaa">Plan for '+who+'</a> <a href="/chat/aaaaaaaa">twice</a> <a href="/code/session_123456">Fix &lt;b&gt;bug</a> <a href="https://evil.com/chat/cccccccc">bad</a> <a href="/settings">no</a>':'')+'</nav><script>document.title=typeof window.desk+typeof require</script>')}).listen(8123,async()=>{
 fs.rmSync(S+'ud',{recursive:true,force:true,maxRetries:10,retryDelay:300});
-const start=()=>_electron.launch({executablePath:require('electron'),args:['--no-sandbox','--user-data-dir='+S+'ud',ROOT],env:{...process.env,DESK_HOME:'http://localhost:8123/',DESK_HOME_CHATGPT:'http://localhost:8124/'}});
+const start=()=>_electron.launch({executablePath:require('electron'),args:['--no-sandbox','--user-data-dir='+S+'ud',ROOT],env:{...process.env,DESK_HOME:'http://localhost:8123/',DESK_HOME_CHATGPT:'http://localhost:8124/',DESK_HOME_GEMINI:'http://localhost:8125/app',DESK_HOME_OTHER:'http://localhost:8126/'}});
 const find=async(a,f)=>{for(let i=0;i<50;i++){for(const w of a.windows())if(f(w.url()))return w;await new Promise(r=>setTimeout(r,100))}throw Error('nowin '+a.windows().map(w=>w.url()))};
 const views=a=>a.evaluate(({webContents})=>Promise.all(webContents.getAllWebContents().filter(w=>w.getURL().startsWith('http')).map(async w=>[await w.executeJavaScript('document.getElementById("w").textContent+document.title')])));
 let a=await start();let u=await find(a,x=>x.includes('ui.html'));const W=t=>u.waitForTimeout(t);
@@ -22,7 +28,7 @@ u.on('pageerror',e=>{throw e});await W(800);
 const link=async l=>{await u.click('#open');await u.fill('#u',l);await u.click('#l .pri');await W(500)};
 await link('https://evil.com/');assert.equal(await u.innerText('#lerr'),'That is not a claude.ai link, and this is a Claude account.');await u.click('#l .x');
 
-const list=async(t,...want)=>{const got=(await u.locator('#list li').allInnerTexts()).map(x=>x.split('\n').slice(1).join(' / '));assert.deepEqual(got,want,t);console.log('ok  ',t)};
+const list=async(t,...want)=>{const got=await u.evaluate(()=>s.accounts.map(a=>a.label+' / '+where(a)));assert.deepEqual(got,want,t);console.log('ok  ',t)};
 await W(1300);await list('first run:','My account / Not signed in yet');
 await link('http://localhost:8123/?login=one');await W(1700);await list('signed in:','Person One / one@example.com');
 await u.click('#add');await u.click('[data-s=claude]');await W(1800);await list('added:','Person One / one@example.com','New account / Not signed in yet');
@@ -36,7 +42,7 @@ await u.locator('#list button').nth(1).click();await W(200);
 await W(3700);await u.click('#dbtn');await W(500);const cards=await u.locator('.card').allInnerTexts();assert.equal(cards.length,2);
 assert.match(cards[0],/Person One[\s\S]*Fix <b>bug[\s\S]*Plan for one/);assert.match(cards[1],/Herbert[\s\S]*Plan for two/);assert.doesNotMatch(cards.join(),/bad|twice|Plan for one[\s\S]*Plan for one/);
 await u.locator('.card').nth(1).getByText('Plan for two').click();await W(400);assert.equal(await u.innerText('#name'),'Herbert');assert.equal(await u.isVisible('#dash'),false);
-assert.ok(a.windows().some(w=>w.url().endsWith('/chat/aaaaaaaa')));console.log('ok   dashboard shows a brief for each account');
+assert.ok(a.windows().some(w=>w.url().endsWith('/chat/aaaaaaaa')));assert.match(await u.locator('#list button').nth(1).innerText(),/Plan for two/);console.log('ok   dashboard shows a brief for each account');
 await u.click('#lk');for(const n of [1,2,3]){await u.locator('#th button').nth(n).click();await W(150);assert.equal(await u.evaluate(()=>document.body.dataset.theme),['bold','glass','night','retro'][n])}
 await u.locator('#th button').nth(0).click();await W(150);await u.uncheck('#bu');await W(150);assert.equal(await u.locator('#walk').isHidden(),true);await u.check('#bu');await u.uncheck('#mo');await W(150);assert.equal(await u.evaluate(()=>document.body.classList.contains('motion')),false);await u.check('#mo');
 await u.click('#k .x');console.log('ok   themes');
@@ -57,6 +63,11 @@ await link('https://claude.ai/chat/12345678');assert.match(await u.innerText('#l
 await u.click('#dbtn');await W(500);assert.match(await u.locator('.card').nth(2).innerText(),/ChatGPT, three@example.com[\s\S]*Trip ideas/);
 assert.doesNotMatch(fs.readFileSync(S+'ud/accounts.json','utf8'),/SECRET/);await a.evaluate(({dialog})=>{dialog.showMessageBox=async()=>({response:1})});await u.click('#dbtn');await W(400);await u.click('#edit');await u.click('#del');await W(500);
 await u.locator('#list button').nth(1).click();await W(300);console.log('ok   ChatGPT accounts work beside Claude');
+await u.click('#add');await u.fill('#site','not a site');await u.click('#s .pri');await W(200);assert.match(await u.innerText('#serr'),/website address/);await u.fill('#site','example.com');await u.click('#s .pri');await W(300);
+await u.click('#add');await u.click('[data-s=gemini]');await W(4300);assert.deepEqual(await u.locator('#list .sec').allInnerTexts(),['Claude','Gemini','Other websites']);assert.deepEqual(await names(),['Person One','Herbert','Person Four','example.com']);
+await u.click('#dbtn');await W(500);assert.match(await u.locator('.card').nth(2).innerText(),/Gemini, four@example.com[\s\S]*Recipe ideas/);assert.match(await u.locator('.card').nth(3).innerText(),/Last open[\s\S]*My board/);await u.click('#dbtn');
+await a.evaluate(({dialog})=>{dialog.showMessageBox=async()=>({response:1})});for(const n of [3,2]){await u.locator('#list button').nth(n).click();await W(300);await u.click('#edit');await u.click('#del');await W(400)}
+await u.locator('#list button').nth(1).click();await W(300);console.log('ok   Gemini and other websites work too');
 // Tuck the sidebar away. The mouse position is faked, so a real pointer on the test computer cannot interfere.
 // Windows can have animations turned off, and then resting must not choose. Check both, whatever this computer uses.
 const reduce=v=>a.evaluate(({systemPreferences},v)=>{const was=systemPreferences.getAnimationSettings().prefersReducedMotion;systemPreferences.getAnimationSettings=()=>({prefersReducedMotion:v});return was},v);

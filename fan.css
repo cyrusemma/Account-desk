@@ -13,7 +13,7 @@
 .e i::after { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #141210; transform: translate(var(--ex, 0), var(--ey, 0)) }
 .n { position: absolute; top: calc(100% + 4px); left: 50%; translate: -50% 0; max-width: 88px; padding: 2px 7px 3px; border-radius: 9px; background: var(--tag); color: var(--on); font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 [data-theme=retro] .n { border-radius: 0 } .b:hover, .b:focus-visible { z-index: 2 } .b:hover .n { max-width: 180px; top: calc(100% + 9px) }
-.tool .n { display: none } .tool:hover .n, .tool:focus-visible .n { display: block } .tool .f { background: #fff }
+.tool .n { display: none } .tool:hover .n, .tool:focus-visible .n { display: block } .tool .f { background: #fff } .tool path { fill-rule: evenodd }
 .r { position: absolute; inset: -9px; rotate: -90deg; overflow: visible; pointer-events: none } .r circle { fill: none; stroke: #141210; stroke-width: 5; stroke-dasharray: 100; stroke-dashoffset: 100; opacity: 0 }
 [data-theme=night] .r circle { stroke: #fff }
 .hold .r circle { opacity: 1; stroke-dashoffset: 0; transition: stroke-dashoffset .75s linear }

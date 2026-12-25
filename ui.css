@@ -47,7 +47,7 @@ input, textarea { display: block; width: 100%; margin-top: 4px; padding: 9px; bo
 #pt button { width: 48px; height: 36px; min-height: 0; padding: 0; border: 2px solid #141210; background-color: var(--k) }
 #sw [aria-pressed=true], #pt [aria-pressed=true] { box-shadow: 0 0 0 3px #fff, 0 0 0 5px #141210 }
 .cap { font-weight: 650; margin: 0 0 6px } form .file { border: 2px solid var(--line); margin-bottom: 12px }
-.pri { background: var(--ink); color: var(--on) } #err, #lerr { font-weight: 650; margin: 0 0 10px }
+.pri { background: var(--ink); color: var(--on) } #err, #lerr, #serr { font-weight: 650; margin: 0 0 10px }
 #th { display: grid; gap: 10px; margin-bottom: 16px }
 #th button { padding: 0; text-align: left; border: 2px solid var(--line); overflow: hidden; background: var(--field) }
 #th button[aria-pressed=true] { outline: 3px solid var(--ink); outline-offset: 2px }
@@ -102,3 +102,7 @@ input, textarea { display: block; width: 100%; margin-top: 4px; padding: 9px; bo
 #nest { flex: none; display: flex; align-items: center; height: 100%; padding: 0 10px 0 6px; margin-left: -12px; border-radius: 0; -webkit-app-region: no-drag }
 #nest i { width: 26px; height: 26px; margin-right: -13px; border-radius: 50%; display: grid; place-items: center; overflow: hidden; background: var(--a); color: #141210; border: 2px solid #141210; font: 800 12px/1 "Segoe UI", system-ui, sans-serif; position: relative }
 #nest i:last-child { margin-right: 0 } #nest i:nth-child(1) { z-index: 5 } #nest i:nth-child(2) { z-index: 4 } #nest i:nth-child(3) { z-index: 3 } #nest i:nth-child(4) { z-index: 2 }
+
+.card .last { text-align: left; margin-top: 12px; padding: 9px 12px; background: #ffffff73; border-radius: 10px } .card .last:hover { background: #ffffffa6 }
+.card .last small { display: block; font-size: 13px } .card .last b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+[data-theme=night] .card .last { background: #ffffff14 } [data-theme=night] .card .last:hover { background: #ffffff24 }

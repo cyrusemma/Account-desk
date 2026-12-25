@@ -4,11 +4,13 @@ const act = () => s.accounts.find(a => a.id === s.active);
 const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
 // The service's own logo on a badge, once the app has seen it.
 const badge = a => {
-  const e = el('span', 'i', a.badge || [...a.label][0].toUpperCase()), v = s.services[a.service];
-  if (v.icon) { const g = el('img', 'm'); g.src = v.icon; g.alt = ''; e.append(g); }
+  const e = el('span', 'i', a.badge || [...a.label][0].toUpperCase());
+  if (a.icon) { const g = el('img', 'm'); g.src = a.icon; g.alt = ''; e.append(g); }
   return e;
 };
 // With more than one service, each gets its own section with a heading.
+const where = a => a.email || (a.service !== 'other' ? 'Not signed in yet' : a.name ? a.kind : 'Website');
+const doing = a => a.note || a.last?.title || a.brief.items.find(i => i.kind !== 'project')?.title || where(a);
 const sections = () => new Set(s.accounts.map(a => a.service)).size > 1;
 const heading = (tag, service) => {
   const v = s.services[service], h = el(tag, 'sec'); h.title = v.name;
@@ -28,8 +30,9 @@ function dashboard() {
   $('dash').replaceChildren(...withSections('h2', (a, n) => {
     const card = el('article', opening ? 'card in' : 'card'), h = el('header'), t = el('div'), f = el('footer'), b = el('button', '', 'Open');
     card.style.setProperty('--a', a.color); card.style.animationDelay = n * 45 + 'ms'; h.dataset.p = a.photo ? 'plain' : a.pattern;
-    t.append(el('h2', '', a.label), el('p', '', `${s.services[a.service].name}, ${a.email || 'not signed in yet'}`)); h.append(badge(a), t); card.append(h);
+    t.append(el('h2', '', a.label), el('p', '', a.service === 'other' ? where(a) : `${a.kind}, ${a.email || 'not signed in yet'}`)); h.append(badge(a), t); card.append(h);
     if (a.note) card.append(el('p', 'work', a.note));
+    if (a.last) { const c = el('button', 'last'); c.append(el('small', '', 'Last open, ' + ago(a.last.at)), el('b', '', a.last.title)); c.title = a.last.title; c.onclick = () => desk.open(a.id, a.last.url); card.append(c); }
     for (const [kind, title] of [['code', s.services[a.service].code], ['chat', 'Recent chats'], ['project', 'Projects']]) {
       const items = a.brief.items.filter(i => i.kind === kind);
       if (!items.length) continue;
@@ -37,7 +40,8 @@ function dashboard() {
       ul.append(...items.map(i => { const li = el('li'), x = el('button', '', i.title); x.title = i.title; x.onclick = () => desk.open(a.id, i.url); li.append(x); return li; }));
       card.append(el('h3', '', title), ul);
     }
-    if (!a.brief.items.length) card.append(el('p', 'none', 'Open this account once and its recent chats will show here. For ' + s.services[a.service].code + ' sessions, visit that page once.'));
+    const code = s.services[a.service].code;
+    if (!a.brief.items.length && !a.last) card.append(el('p', 'none', a.service === 'other' ? 'Open this once and the last page you used will show here.' : 'Open this account once and its recent chats will show here.' + (code ? ` For ${code} sessions, visit that page once.` : '')));
     b.onclick = () => desk.go(a.id); b.setAttribute('aria-label', 'Open ' + a.label);
     f.append(el('span', '', a.brief.at ? 'Seen ' + ago(a.brief.at) : ''), b); card.append(f); return card;
   }));
@@ -74,9 +78,9 @@ function draw() {
   if (s.tuck) $('nest').replaceChildren(...[...s.accounts].sort((x, y) => (y.id === s.active) - (x.id === s.active)).slice(0, 5).map(c => { const i = el('i', '', c.badge || [...c.label][0].toUpperCase()); i.style.setProperty('--a', c.color); return i; }));
   document.body.classList.toggle('narrow', s.narrow); document.body.dataset.theme = s.look.theme;
   document.body.classList.toggle('motion', s.look.motion && !s.calm); document.body.classList.toggle('away', s.away); $('walk').hidden = !s.look.buddy;
-  $('tn').textContent = s.dash ? 'Dashboard' : a?.label || 'Account Desk'; $('te').textContent = s.dash ? 'All accounts' : a?.note || a?.email || '';
+  $('tn').textContent = s.dash ? 'Dashboard' : a?.label || 'Account Desk'; $('te').textContent = s.dash ? 'All accounts' : a ? doing(a) : '';
   $('name').textContent = a?.label || 'No accounts';
-  $('note').textContent = a ? a.email || 'Sign in on the right. The name fills in by itself.' : 'Press Add account to start.';
+  $('note').textContent = a ? a.email || (a.service === 'other' ? where(a) : 'Sign in on the right. The name fills in by itself.') : 'Press Add account to start.';
   $('ver').textContent = 'Version ' + s.version;
   $('upd').hidden = !s.update; $('upd').textContent = s.narrow ? 'Update' : `Restart to update to ${s.update}`;
   $('nar').textContent = s.narrow ? 'Wide' : 'Icons';
@@ -84,9 +88,9 @@ function draw() {
   const focused = document.activeElement?.dataset?.id;
   if (!held) $('list').replaceChildren(...withSections('li', (c, i) => {
     const li = el('li'), b = el('button'), t = el('span', 't'), k = badge(c);
-    k.style.setProperty('--a', c.color); b.dataset.id = c.id; b.title = `${c.label}, ${s.services[c.service].name}` + (i < 9 ? ` (Ctrl+${i + 1})` : '');
-    t.append(el('b', '', c.label), el('span', '', o[c.id]?.error ? 'Not loading' : o[c.id]?.loading ? 'Loading…' : c.note || c.email || 'Not signed in yet'));
-    b.append(k, t); b.setAttribute('aria-label', `${c.label}, ${s.services[c.service].name}`); if (!s.dash && c.id === s.active) b.setAttribute('aria-current', 'true');
+    k.style.setProperty('--a', c.color); b.dataset.id = c.id; b.title = `${c.label}, ${c.kind}` + (i < 9 ? ` (Ctrl+${i + 1})` : '');
+    t.append(el('b', '', c.label), el('span', '', o[c.id]?.error ? 'Not loading' : o[c.id]?.loading ? 'Loading…' : doing(c)));
+    b.append(k, t); b.setAttribute('aria-label', `${c.label}, ${c.kind}`); if (!s.dash && c.id === s.active) b.setAttribute('aria-current', 'true');
     b.onclick = () => desk.go(c.id); li.append(b); arrange(li, c.id); return li;
   }));
   const on = $('list').querySelector('[aria-current]');
@@ -124,11 +128,11 @@ function swatches() {
 function form(a) { editing = a.id || ''; $('ft').textContent = 'Edit account'; $('n').value = a.name || ''; $('o').value = a.note || ''; $('b').value = a.badge || ''; ({ color, pattern, photo } = a); $('del').hidden = !a.id; $('err').textContent = ''; show('f'); swatches(); $('n').focus(); }
 $('edit').onclick = () => form(act()); $('add').onclick = async () => {
   if (s.narrow) await desk.toggle();
-  $('sv').replaceChildren(...Object.entries(s.services).map(([id, v]) => {
+  $('sv').replaceChildren(...Object.entries(s.services).filter(([id]) => id !== 'other').map(([id, v]) => {
     const b = el('button'), g = v.icon ? el('img') : el('span', '', v.name[0]); if (v.icon) { g.src = v.icon; g.alt = ''; }
     b.type = 'button'; b.dataset.s = id; b.append(g, v.name); b.onclick = () => { show(); desk.add(id); }; return b;
   }));
-  show('s'); $('sv').firstChild.focus();
+  $('site').value = ''; $('serr').textContent = ''; show('s'); $('sv').firstChild.focus();
 };
 $('open').onclick = () => { $('who').textContent = act().label; $('u').value = ''; $('lerr').textContent = ''; show('l'); $('u').focus(); };
 $('start').onclick = () => desk.home(s.active); $('rel').onclick = () => desk.reload(); $('slp').onclick = () => desk.sleep(s.active);
@@ -144,6 +148,7 @@ $('nar').onclick = () => desk.toggle(); $('act').onclick = () => act() && s.open
 document.querySelectorAll('.x').forEach(b => b.onclick = () => show());
 document.onkeydown = e => { if (e.key === 'Escape') show(); };
 $('f').onsubmit = async e => { e.preventDefault(); const m = await desk.save({ id: editing, name: $('n').value, note: $('o').value, badge: $('b').value, color, pattern, photo }); m ? $('err').textContent = m : show(); };
+$('s').onsubmit = async e => { e.preventDefault(); const m = await desk.add('other', $('site').value); m ? $('serr').textContent = m : show(); };
 $('l').onsubmit = async e => { e.preventDefault(); const m = await desk.link($('u').value); m ? $('lerr').textContent = m : show(); };
 $('del').onclick = async () => { if (await desk.remove(editing)) show(); };
 $('pick').onclick = () => $('file').click(); $('nopic').onclick = () => { photo = ''; swatches(); };
