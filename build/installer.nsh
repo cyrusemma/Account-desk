@@ -48,8 +48,23 @@ Var pid
     ${AndIf} $deskArt <> 0
       FindWindow $0 "#32770" "" $HWNDPARENT
       FindWindow $0 "#32770" "" $HWNDPARENT $0
+      # Hide its icon, texts and version. The film says it all; only the progress bar stays.
       GetDlgItem $1 $0 1000
       ShowWindow $1 0
+      GetDlgItem $1 $0 1002
+      ShowWindow $1 0
+      GetDlgItem $1 $0 1003
+      ShowWindow $1 0
+      GetDlgItem $1 $0 1025
+      ShowWindow $1 0
+      # The bar's place and size follow the width of the film, so it fits every screen setting.
+      IntOp $2 $deskW * 32
+      IntOp $2 $2 / 440
+      IntOp $3 $deskW - $2
+      IntOp $3 $3 - $2
+      IntOp $4 $2 / 2
+      GetDlgItem $1 $0 1001
+      System::Call 'user32::SetWindowPos(p r1, p 0, i r2, i r2, i r3, i r4, i 0x14)'
       System::Call '*(i 0, i 0, i 0, i 0)p.r1'
       System::Call 'user32::GetWindowRect(p $HWNDPARENT, p r1)'
       System::Call '*$1(i.r2, i.r3, i.r4, i.r5)'
@@ -63,6 +78,9 @@ Var pid
       IntOp $5 $5 - $7
       IntOp $4 $4 + $deskW
       IntOp $5 $5 + $deskH
+      # Room for the bar: 80 out of every 440.
+      IntOp $7 $deskW * 80
+      IntOp $7 $7 / 440
       IntOp $5 $5 + $7
       System::Call 'user32::GetSystemMetrics(i 0)i.r2'
       System::Call 'user32::GetSystemMetrics(i 1)i.r3'

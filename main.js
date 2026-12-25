@@ -297,7 +297,7 @@ async function pasteClips(ids) {
   v.webContents.paste(); return '';
 }
 function turn(to) {
-  unswoosh();
+  unswoosh(); if (note) dismiss();
   spring(false);
   page = page === to ? '' : to; layout(); push();
   if (page === 'dash') for (const id of views.keys()) brief(id, 0);
