@@ -2,6 +2,8 @@
 
 All your Claude accounts in one window, each with its own login.
 
+This is an unofficial personal project. It is not made or endorsed by Anthropic.
+
 To run it, install Node.js, then:
 
 ```bash
@@ -18,7 +20,7 @@ Download `Account-Desk-Setup.exe` from the [latest release](https://github.com/c
 
 Your accounts are kept in `%APPDATA%\Account Desk`, apart from the app itself, so installing a new version does not sign you out.
 
-After that, the app updates itself: it downloads a new release in the background and shows **Restart to update**. This only works while the releases can be seen by everyone, because the app holds no GitHub password.
+After that, the app updates itself: it downloads a new release in the background and shows **Restart to update**. This works because the releases are public: the app holds no GitHub password.
 
 ## Release a new version
 

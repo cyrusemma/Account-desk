@@ -60,3 +60,40 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.check.outputs.tag }}
         run: gh release create "$TAG" --target "$GITHUB_SHA" dist/Account-Desk-Setup.exe dist/Account-Desk-Setup.exe.blockmap dist/latest.yml --title "Account Desk ${TAG#v}" --generate-notes
+
+  # Proves that people on the previous version really get this one.
+  update:
+    needs: [check, windows]
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - name: Install the previous version and let it update itself
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.check.outputs.tag }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          $old = gh release list --limit 20 --json tagName --jq '.[].tagName' | Where-Object { $_ -ne $env:TAG } | Select-Object -First 1
+          if (-not $old) { Write-Host 'No previous version to update from'; exit 0 }
+          gh release download $old --pattern 'Account-Desk-Setup.exe'
+          Start-Process ./Account-Desk-Setup.exe -ArgumentList '/S' -Wait
+          $exe = (Get-ChildItem "$env:LOCALAPPDATA/Programs" -Recurse -Filter 'Account Desk.exe' | Select-Object -First 1).FullName
+          $want = $env:TAG.TrimStart('v')
+          Write-Host "Installed $((Get-Item $exe).VersionInfo.ProductVersion), waiting for $want"
+          $marker = "$env:APPDATA/Account Desk/accounts.json"
+          $p = Start-Process $exe -PassThru
+          $pending = "$env:LOCALAPPDATA/account-desk-updater/pending/update-info.json"
+          for ($i = 0; $i -lt 60 -and -not (Test-Path $pending); $i++) { Start-Sleep 3 }
+          if (-not (Test-Path $pending)) { throw 'The update was not downloaded' }
+          Start-Sleep 5
+          $before = (Get-Content $marker -Raw | ConvertFrom-Json).accounts[0].id
+          $p.Refresh(); if (-not $p.CloseMainWindow()) { throw 'Could not close the app' }
+          for ($i = 0; $i -lt 40; $i++) {
+            Start-Sleep 3
+            if ((Test-Path $exe) -and (Get-Item $exe).VersionInfo.ProductVersion -like "$want*") { break }
+          }
+          $now = (Get-Item $exe).VersionInfo.ProductVersion
+          if ($now -notlike "$want*") { throw "Still on $now" }
+          if ((Get-Content $marker -Raw | ConvertFrom-Json).accounts[0].id -ne $before) { throw 'Accounts were lost in the update' }
+          Write-Host "Updated from $old to $now, accounts kept"
