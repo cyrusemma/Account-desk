@@ -128,3 +128,15 @@ input, textarea { display: block; width: 100%; margin-top: 4px; padding: 9px; bo
 .card .last { text-align: left; margin-top: 12px; padding: 9px 12px; background: #ffffff73; border-radius: 10px } .card .last:hover { background: #ffffffa6 }
 .card .last small { display: block; font-size: 13px } .card .last b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 [data-theme=night] .card .last { background: #ffffff14 } [data-theme=night] .card .last:hover { background: #ffffff24 }
+
+/* Clips */
+#cb { -webkit-app-region: no-drag; margin-left: auto; flex: none; display: flex; align-items: center; gap: 7px; height: 30px; padding: 0 10px; font-size: 14px; font-weight: 650 } #cb:hover { background: var(--hover) } #cb[aria-pressed=true] { background: var(--ink); color: var(--on) } #cn:empty { display: none }
+#clips { flex: none; width: 320px; display: flex; flex-direction: column; padding: 6px 14px 14px; position: relative } #clips.over { outline: 3px dashed var(--ink); outline-offset: -6px; border-radius: 16px }
+#clips header { display: flex; justify-content: space-between; align-items: center } #clips h2 { margin: 0; font-size: 21px } #cx { width: 36px; height: 36px; font-size: 22px } #cx:hover, #cz:hover { background: var(--hover) } #ch { margin: 4px 0 12px }
+#ca { flex: none; min-height: 40px; border: 2px solid var(--line); font-weight: 650; margin: 6px 0 10px } #ca:hover { background: var(--hover) }
+#cl { flex: 1; overflow-y: auto; list-style: none; margin: 0 -4px; padding: 2px 4px; display: flex; flex-direction: column; gap: 10px }
+#cl li { flex: none; background: var(--clip, #fffdf8); color: var(--clipon, #141210); border-radius: 12px; padding: 10px; cursor: grab } #cl .src { display: flex; gap: 11px; align-items: center; width: 100%; text-align: left; padding: 0 } #cl .src:disabled { cursor: default } #cl .i { width: 30px; height: 30px; font-size: 14px } #cl .m { width: 16px; height: 16px }
+#cl .tx { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; width: 100%; text-align: left; margin: 10px 0 6px; padding: 7px 9px; background: #8080801f; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px } #cl .tx[aria-pressed=true] { outline: 3px solid currentColor; outline-offset: -1px }
+#cl .tx[data-n]::before { content: attr(data-n) ". "; font-weight: 800 } .do { display: flex; gap: 2px } .do button { min-height: 32px; padding: 0 10px; font-weight: 650; font-size: 14px } .do button:hover { background: #80808033 }
+#cm { margin: 8px 0 0; font-weight: 650; font-size: 14px } #cm:empty { display: none } #clips footer { display: grid; gap: 6px; margin-top: 10px } #clips footer button { min-height: 40px; font-weight: 650; padding: 6px 12px; overflow-wrap: anywhere }
+[data-theme=glass] #cl li { background: #ffffffb3 } [data-theme=night] { --clip: #1d1d27; --clipon: #f4f1ea } [data-theme=night] #cb[aria-pressed=true] { background: var(--c); color: #141210 } [data-theme=retro] #cl li { background: #fff; border-radius: 0; border: 2px solid; border-color: #404040 #fff #fff #404040 } [data-theme=retro] #ca { border-color: #fff #404040 #404040 #fff }

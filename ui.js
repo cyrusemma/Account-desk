@@ -84,6 +84,7 @@ function draw() {
   $('upd').hidden = !s.update; $('upd').textContent = s.narrow ? 'Update' : `Restart to update to ${s.update}`;
   for (const [id, on] of [['wide', !s.narrow && !s.tuck], ['nar', s.narrow && !s.tuck], ['tuck', s.tuck]]) $(id).setAttribute('aria-pressed', on);
   if (s.set) settings();
+  shelf();
   document.body.style.setProperty('--w', s.width + 'px');
   const focused = document.activeElement?.dataset?.id;
   if (!held) $('list').replaceChildren(...withSections('li', (c, i) => {
@@ -124,6 +125,7 @@ function settings() {
   if (!$('th').firstChild) themes();
   [...$('th').children].forEach((b, i) => b.setAttribute('aria-pressed', s.look.theme === Object.keys(THEMES)[i]));
   $('mo').checked = s.look.motion; $('bu').checked = s.look.buddy; $('re').checked = s.look.rest; $('rs').checked = s.look.resume; $('hi').checked = s.look.hints;
+  for (const b of $('cs').children) b.setAttribute('aria-pressed', b.dataset.m === s.look.clips);
   for (const b of $('sm').children) { b.setAttribute('aria-pressed', b.dataset.m === s.look.swoosh); b.disabled = !s.look.motion; }
   $('tacc').setAttribute('aria-pressed', !s.look.tint); $('tone').setAttribute('aria-pressed', !!s.look.tint); $('tint').hidden = !s.look.tint; if (s.look.tint) $('tint').value = s.look.tint;
   for (const b of document.querySelectorAll('[data-side]')) b.setAttribute('aria-pressed', b.dataset.side === (s.tuck ? 'tuck' : s.narrow ? 'icons' : 'wide'));
@@ -138,6 +140,29 @@ function settings() {
     e.setAttribute('aria-label', 'Edit ' + a.label); e.onclick = async () => { await desk.side('wide'); await desk.go(a.id); form(a); }; li.append(k, t, c, e); return li;
   }));
 }
+// The clips shelf on the right. Pick one or more and paste them together, or drag one into the chat.
+let picked = [], shelved = '';
+function shelf() {
+  $('clips').hidden = !s.clipsOpen; $('cb').setAttribute('aria-pressed', s.clipsOpen); $('cn').textContent = s.clips.length || '';
+  picked = picked.filter(id => s.clips.some(c => c.id === id));
+  const a = act(), n = picked.length;
+  $('cp').hidden = !n; $('cp').textContent = `Paste ${n > 1 ? n + ' clips' : 'clip'} into ${a?.label || 'an account'}`; $('cz').hidden = !s.clips.length; $('ch').hidden = s.clips.length > 0;
+  const now = JSON.stringify([s.clips.map(c => c.id), picked, s.clipsOpen, Math.floor(Date.now() / 60000), s.accounts.map(a => [a.id, a.color, a.icon])]);
+  if (now === shelved) return;
+  shelved = now;
+  if (!s.clipsOpen) return;
+  $('cl').replaceChildren(...s.clips.map(c => {
+    const li = el('li'), from = s.accounts.find(a => a.id === c.account), src = el('button', 'src'), k = from ? badge(from) : el('span', 'i', [...c.label || '?'][0].toUpperCase()), t = el('span', 't'), pick = el('button', 'tx', c.text.trim().slice(0, 400)), row = el('div', 'do'), i = picked.indexOf(c.id);
+    k.style.setProperty('--a', from?.color || c.color); t.append(el('b', '', from?.label || c.label || 'Removed account'), el('span', '', [c.title || c.kind, ago(c.at)].filter(Boolean).join(', '))); src.append(k, t);
+    src.disabled = !from || !c.url; src.title = src.disabled ? '' : 'Go to where this was copied'; src.onclick = () => desk.open(c.account, c.url);
+    pick.setAttribute('aria-pressed', i >= 0); if (picked.length > 1 && i >= 0) pick.dataset.n = i + 1; pick.onclick = () => { i >= 0 ? picked.splice(i, 1) : picked.push(c.id); shelf(); };
+    for (const [name, f] of [['Paste', () => put([c.id])], ['Copy', async () => { await desk.copyClip(c.id); tell('Copied.'); }], ['Delete', () => desk.dropClip(c.id)]]) { const b = el('button', '', name); b.onclick = f; row.append(b); }
+    li.draggable = true; li.ondragstart = e => { e.dataTransfer.setData('text/plain', c.text); e.dataTransfer.effectAllowed = 'copy'; }; li.append(src, pick, row); return li;
+  }));
+}
+let telling = 0;
+const tell = m => { clearTimeout(telling); $('cm').textContent = m; telling = setTimeout(() => { $('cm').textContent = ''; }, 5000); };
+async function put(ids) { const m = await desk.pasteClips(ids); if (!m) { picked = []; shelf(); } tell(m || 'Pasted. Check it, then send it yourself.'); }
 function swatches() {
   $('own').value = color;
   // The sidebar previews each choice before it is saved.
@@ -166,6 +191,11 @@ $('sm').onclick = e => { if (e.target.dataset.m) desk.look({ swoosh: e.target.da
 $('tacc').onclick = () => desk.look({ tint: '' }); $('tone').onclick = () => desk.look({ tint: s.look.tint || act()?.color || '#ffd23f' }); $('tint').onchange = () => desk.look({ tint: $('tint').value });
 document.querySelectorAll('[data-side]').forEach(b => b.onclick = () => desk.side(b.dataset.side));
 $('ck').onclick = async () => { $('chk').textContent = 'Checking…'; $('chk').textContent = await desk.check(); };
+$('cb').onclick = $('cx').onclick = () => desk.clips(); $('cp').onclick = () => put(picked); $('ca').onclick = async () => tell(await desk.addClip() || 'Added.');
+$('cz').onclick = () => { if ($('cz').dataset.sure) { delete $('cz').dataset.sure; $('cz').textContent = 'Clear all'; desk.dropClip('all'); } else { $('cz').dataset.sure = 1; $('cz').textContent = 'Press again to clear'; setTimeout(() => { delete $('cz').dataset.sure; $('cz').textContent = 'Clear all'; }, 3000); } };
+$('cs').onclick = e => { if (e.target.dataset.m) desk.look({ clips: e.target.dataset.m }); };
+$('clips').ondragover = e => { if ([...e.dataTransfer.types].includes('text/plain')) { e.preventDefault(); $('clips').classList.add('over'); } }; $('clips').ondragleave = () => $('clips').classList.remove('over');
+$('clips').ondrop = e => { e.preventDefault(); $('clips').classList.remove('over'); const t = e.dataTransfer.getData('text/plain'); if (t && !s.clips.some(c => c.text === t)) desk.addClip(t); };
 $('own').oninput = () => { color = $('own').value; look({ color, pattern, photo }); };
 // Short notes that explain a button. They stay inside the sidebar, because account pages sit on top of everything else.
 let hint = 0;

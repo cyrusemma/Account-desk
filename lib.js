@@ -15,8 +15,12 @@ function readable(c) {
   while (light() < .24) v = v.map(x => Math.min(255, Math.round(x + (255 - x) * .06 + 1)));
   return '#' + v.map(x => x.toString(16).padStart(2, '0')).join('');
 }
+// Clips: pieces of text you chose to keep, and where each one came from.
+const CLIPS = 60, PANEL = 320;
+const cleanClips = list => (Array.isArray(list) ? list : []).filter(c => typeof c?.text === 'string' && c.text.trim() && /^[a-z0-9]{1,40}$/.test(c.id || '')).slice(0, CLIPS)
+  .map(c => ({ id: c.id, text: c.text.slice(0, 200000), at: Number(c.at) || 0, account: String(c.account || '').slice(0, 40), label: String(c.label || '').slice(0, 80), kind: String(c.kind || '').slice(0, 80), color: readable(c.color) || '#d8d2c8', title: String(c.title || '').slice(0, 120), url: isWeb(c.url) ? c.url.slice(0, 500) : '' }));
 const SWITCH = ['particles', 'glide', 'none'];
-const cleanLook = l => ({ tint: readable(l?.tint), swoosh: SWITCH.includes(l?.swoosh) ? l.swoosh : 'particles', rest: l?.rest !== false, resume: l?.resume === true, hints: l?.hints !== false, theme: Object.hasOwn(THEMES, l?.theme) ? l.theme : 'bold', motion: l?.motion !== false, buddy: l?.buddy !== false });
+const cleanLook = l => ({ tint: readable(l?.tint), swoosh: SWITCH.includes(l?.swoosh) ? l.swoosh : 'particles', rest: l?.rest !== false, resume: l?.resume === true, hints: l?.hints !== false, clips: ['ask', 'auto', 'off'].includes(l?.clips) ? l.clips : 'ask', theme: Object.hasOwn(THEMES, l?.theme) ? l.theme : 'bold', motion: l?.motion !== false, buddy: l?.buddy !== false });
 const parse = u => { try { return new URL(u); } catch { return null; } };
 const isWeb = u => parse(u)?.protocol === 'https:';
 // Everything the app knows about a service lives here. To add another one, add a block.
@@ -133,4 +137,4 @@ function fanSpots(services, w, h) {
   const reach = r + 56, k = Math.min(1, w / (reach + 40), h / (reach + 34)), fit = v => Math.round(v * k * 10) / 10;
   return { spots: spots.map(p => ({ x: fit(p.x), y: fit(p.y), d: fit(p.d) })), reach: Math.round(reach * k), width: Math.round((reach + 40) * k), height: Math.round((reach + 34) * k) };
 }
-module.exports = { readable, hostOf, cleanSite, cleanLast, fanSpots, THEMES, cleanLook, cleanBrief, mergeBrief, NARROW, SNAP, cleanWidth, reorder, grouped, PATTERNS, findWho, label, COLORS, isWeb, SERVICES, belongs, cleanIcon, cleanAccount };
+module.exports = { cleanClips, tidyTitle, PANEL, readable, hostOf, cleanSite, cleanLast, fanSpots, THEMES, cleanLook, cleanBrief, mergeBrief, NARROW, SNAP, cleanWidth, reorder, grouped, PATTERNS, findWho, label, COLORS, isWeb, SERVICES, belongs, cleanIcon, cleanAccount };

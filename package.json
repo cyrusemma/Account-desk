@@ -31,7 +31,10 @@
       "fan.css",
       "fan.js",
       "fx.html",
-      "fx.js"
+      "fx.js",
+      "note.html",
+      "note.css",
+      "note.js"
     ],
     "win": {
       "target": [
