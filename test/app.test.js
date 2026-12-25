@@ -58,13 +58,18 @@ await u.click('#dbtn');await W(500);assert.match(await u.locator('.card').nth(2)
 assert.doesNotMatch(fs.readFileSync(S+'ud/accounts.json','utf8'),/SECRET/);await a.evaluate(({dialog})=>{dialog.showMessageBox=async()=>({response:1})});await u.click('#dbtn');await W(400);await u.click('#edit');await u.click('#del');await W(500);
 await u.locator('#list button').nth(1).click();await W(300);console.log('ok   ChatGPT accounts work beside Claude');
 // Tuck the sidebar away. The mouse position is faked, so a real pointer on the test computer cannot interfere.
+// Windows can have animations turned off, and then resting must not choose. Check both, whatever this computer uses.
+const reduce=v=>a.evaluate(({systemPreferences},v)=>{const was=systemPreferences.getAnimationSettings().prefersReducedMotion;systemPreferences.getAnimationSettings=()=>({prefersReducedMotion:v});return was},v);
+console.log('     this computer asks for less motion:',await reduce(false));
 const mouseAt=(x,y)=>a.evaluate(({screen,BaseWindow},[x,y])=>{const b=BaseWindow.getAllWindows()[0].getContentBounds();screen.getCursorScreenPoint=()=>({x:b.x+x,y:b.y+y})},[x,y]);
 const fan=await find(a,x=>x.includes('fan.html')),isOpen=()=>fan.evaluate(()=>document.body.classList.contains('open')),current=()=>u.innerText('#tn');
 await u.click('#tuck');await W(300);assert.deepEqual(await px(),[0]);assert.equal(await u.locator('aside').isHidden(),true);assert.equal(await u.locator('#nest i').count(),2);assert.equal(await isOpen(),false);
 await mouseAt(30,20);await u.hover('#nest');await W(900);assert.equal(await isOpen(),true);
 const other=(await current())==='Herbert'?'Person One':'Herbert';await fan.evaluate(n=>[...document.querySelectorAll('.b')].find(b=>b.textContent.includes(n)).click(),other);await W(500);assert.equal(await current(),other);assert.equal(await isOpen(),false);
 await u.click('#nest');await W(900);assert.equal(await isOpen(),true);
-const rest=await fan.evaluate(()=>{const r=document.querySelector('.b[data-id]:not([aria-current]) .f').getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]});await mouseAt(rest[0],rest[1]+40);await fan.mouse.move(...rest);await W(1700);assert.notEqual(await current(),other);assert.equal(await isOpen(),false);
+const restOn=async()=>{const p=await fan.evaluate(()=>{const r=document.querySelector('.b[data-id]:not([aria-current]) .f').getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]});await mouseAt(p[0],p[1]+40);await fan.mouse.move(p[0]+9,p[1]);await fan.mouse.move(...p);await W(1700)};
+await restOn();assert.notEqual(await current(),other,'resting on a bubble opens it');assert.equal(await isOpen(),false);
+await reduce(true);const still=await current();await mouseAt(30,20);await u.click('#nest');await W(500);await restOn();assert.equal(await current(),still,'with less motion, resting does nothing');await fan.click('.b[data-id]:not([aria-current])');await W(500);assert.notEqual(await current(),still);await u.click('#nest');await W(500);await fan.click('.b[data-id]:not([aria-current])');await W(500);assert.equal(await current(),still);await reduce(false);await mouseAt(30,20);
 await u.click('#nest');await W(400);await mouseAt(30,20);await W(200);await mouseAt(900,600);await W(800);assert.equal(await isOpen(),false);
 await u.click('#nest');await W(400);await fan.click('[aria-label="Show sidebar"]',{force:true});await W(400);assert.equal(await side(),300);console.log('ok   accounts tuck away and spring out');
 await u.click('#slp');await W(200);assert.match(await u.innerText('#msg'),/asleep/);await u.click('#act');await W(300);
