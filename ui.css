@@ -96,3 +96,9 @@ input, textarea { display: block; width: 100%; margin-top: 4px; padding: 9px; bo
 #dash .sec { grid-column: 1 / -1; font-size: 20px; color: #fff; padding-top: 4px } #dash .sec img { width: 24px; height: 24px }
 [data-theme=glass] #dash .sec { color: #141210 }
 .narrow #list .sec { justify-content: center; padding: 10px 6px 4px } .narrow #list .sec span { display: none } .narrow #list .sec::after { min-width: 6px }
+
+/* Tucked away: no sidebar, only a small pile of accounts in the title bar */
+.tucked aside { display: none } .tucked #main, .tucked #dash { margin-left: var(--pad) }
+#nest { flex: none; display: flex; align-items: center; height: 100%; padding: 0 10px 0 6px; margin-left: -12px; border-radius: 0; -webkit-app-region: no-drag }
+#nest i { width: 26px; height: 26px; margin-right: -13px; border-radius: 50%; display: grid; place-items: center; overflow: hidden; background: var(--a); color: #141210; border: 2px solid #141210; font: 800 12px/1 "Segoe UI", system-ui, sans-serif; position: relative }
+#nest i:last-child { margin-right: 0 } #nest i:nth-child(1) { z-index: 5 } #nest i:nth-child(2) { z-index: 4 } #nest i:nth-child(3) { z-index: 3 } #nest i:nth-child(4) { z-index: 2 }

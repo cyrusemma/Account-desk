@@ -79,4 +79,22 @@ function reorder(accounts, ids) {
 }
 // Accounts are kept in sections, in the order the services are listed above.
 function grouped(accounts) { return Object.keys(SERVICES).flatMap(k => accounts.filter(a => a.service === k)); }
-module.exports = { THEMES, cleanLook, cleanBrief, mergeBrief, NARROW, SNAP, cleanWidth, reorder, grouped, PATTERNS, findWho, label, COLORS, isWeb, SERVICES, belongs, cleanIcon, cleanAccount };
+// Where each bubble sits when the tucked-away accounts spring out of the top left corner.
+// They stand on arcs around the corner. Each service starts a new arc, and everything shrinks to fit a small window.
+function fanSpots(services, w, h) {
+  const at = (r, t) => ({ x: 30 + r * Math.cos(t), y: -20 + r * Math.sin(t) });
+  const spots = [{ ...at(92, .58), d: 42 }, { ...at(92, 1.36), d: 42 }];
+  let r = 74;
+  for (const s of Object.keys(SERVICES)) {
+    let left = services.filter(x => x === s).length;
+    while (left > 0) {
+      r += 102;
+      const from = Math.asin(60 / r), to = Math.acos(18 / r), n = Math.min(left, Math.floor((to - from) * r / 92) + 1);
+      for (let i = 0; i < n; i++) spots.push({ ...at(r, n === 1 ? (from + to) / 2 : from + (to - from) * (i + (n < 3 ? .5 : 0)) / (n < 3 ? n : n - 1)), d: 56 });
+      left -= n;
+    }
+  }
+  const reach = r + 56, k = Math.min(1, w / (reach + 40), h / (reach + 34)), fit = v => Math.round(v * k * 10) / 10;
+  return { spots: spots.map(p => ({ x: fit(p.x), y: fit(p.y), d: fit(p.d) })), reach: Math.round(reach * k), width: Math.round((reach + 40) * k), height: Math.round((reach + 34) * k) };
+}
+module.exports = { fanSpots, THEMES, cleanLook, cleanBrief, mergeBrief, NARROW, SNAP, cleanWidth, reorder, grouped, PATTERNS, findWho, label, COLORS, isWeb, SERVICES, belongs, cleanIcon, cleanAccount };

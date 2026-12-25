@@ -30,3 +30,5 @@
 .motion[data-theme=glass] #sky i { animation: drift 38s ease-in-out infinite alternate } .motion[data-theme=glass] #sky i:nth-child(2) { animation-duration: 51s } .motion[data-theme=glass] #sky i:nth-child(3) { animation-duration: 45s; animation-direction: alternate-reverse }
 @keyframes drift { to { transform: translate(17vw, -15vh) scale(1.18) } }
 .away *, .away *::before { animation-play-state: paused !important }
+
+.motion #nest i { transition: transform .25s cubic-bezier(.3, 1.6, .5, 1) } .motion #nest.out i { transform: scale(.72) } .motion #nest:hover:not(.out) i { transform: translateY(-2px) }

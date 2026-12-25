@@ -2,10 +2,13 @@
 // Needs: npm install, then npm i --no-save playwright, then npm test
 const assert=require('assert');
 const {_electron}=require('playwright'),http=require('http'),fs=require('fs');const path=require('path'),os=require('os');const ROOT=path.join(__dirname,'..');const S=fs.mkdtempSync(path.join(os.tmpdir(),'desk-'))+path.sep;
-const {belongs,cleanBrief}=require('../lib.js');
+const {fanSpots,belongs,cleanBrief}=require('../lib.js');
 for(const [u,x] of [['https://claude.ai/chat/1',1],['https://claude.ai.evil.com/',0],['https://evilclaude.ai/',0],['http://claude.ai/',0],['https://claude.ai@evil.com/',0],['javascript:1',0]])if(belongs(u,'claude')!=!!x)throw Error('belongs is wrong for '+u);
 assert.equal(belongs('https://chatgpt.com/c/1','chatgpt'),true);assert.equal(belongs('https://chatgpt.com/c/1','claude'),false);assert.equal(belongs('https://claude.ai/chat/1','chatgpt'),false);
 assert.deepEqual(cleanBrief({items:['/c/67aaaaaa-1','/g/g-p-abc-trip/c/67bbbbbb','/g/g-p-abc-trip/project','/codex/tasks/task_e_123','/settings'].map(p=>({title:'x',url:'https://chatgpt.com'+p}))},'chatgpt').items.map(i=>i.kind),['chat','chat','project','code']);
+// Tucked-away bubbles must never overlap or leave their view, however many accounts there are.
+for(let n=1;n<=12;n++)for(let c=0;c<=n;c++)for(const [w,h] of [[720,440],[1280,780]]){const f=fanSpots(Array.from({length:n},(_,i)=>i<c?'claude':'chatgpt'),w,h);assert.equal(f.spots.length,n+2);assert.ok(f.width<=w&&f.height<=h);
+f.spots.forEach((p,i)=>{assert.ok(p.x-p.d/2>=0&&p.y-p.d/2>=0&&p.x+p.d/2<=f.width&&p.y+p.d/2<=f.height,`bubble ${i} of ${n} is outside`);f.spots.slice(0,i).forEach(o=>assert.ok(Math.hypot(p.x-o.x,p.y-o.y)>=(p.d+o.d)/2,`bubbles touch with ${c} and ${n-c}`))})}
 const GPT=http.createServer((q,r)=>{if(q.url==='/api/auth/session'){r.setHeader('content-type','application/json');return r.end(JSON.stringify({user:{name:'Person Three',email:'three@example.com'},accessToken:'SECRET-TOKEN'}))}
 if(q.url==='/mark.svg'){r.setHeader('content-type','image/svg+xml');return r.end('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4"/></svg>')}
 r.setHeader('content-type','text/html');r.end('<link rel="icon" href="/mark.svg"><p id=w>gpt</p><nav><a href="/c/12345678">Trip ideas</a></nav>')}).listen(8124);
@@ -54,6 +57,16 @@ await link('https://claude.ai/chat/12345678');assert.match(await u.innerText('#l
 await u.click('#dbtn');await W(500);assert.match(await u.locator('.card').nth(2).innerText(),/ChatGPT, three@example.com[\s\S]*Trip ideas/);
 assert.doesNotMatch(fs.readFileSync(S+'ud/accounts.json','utf8'),/SECRET/);await a.evaluate(({dialog})=>{dialog.showMessageBox=async()=>({response:1})});await u.click('#dbtn');await W(400);await u.click('#edit');await u.click('#del');await W(500);
 await u.locator('#list button').nth(1).click();await W(300);console.log('ok   ChatGPT accounts work beside Claude');
+// Tuck the sidebar away. The mouse position is faked, so a real pointer on the test computer cannot interfere.
+const mouseAt=(x,y)=>a.evaluate(({screen,BaseWindow},[x,y])=>{const b=BaseWindow.getAllWindows()[0].getContentBounds();screen.getCursorScreenPoint=()=>({x:b.x+x,y:b.y+y})},[x,y]);
+const fan=await find(a,x=>x.includes('fan.html')),isOpen=()=>fan.evaluate(()=>document.body.classList.contains('open')),current=()=>u.innerText('#tn');
+await u.click('#tuck');await W(300);assert.deepEqual(await px(),[0]);assert.equal(await u.locator('aside').isHidden(),true);assert.equal(await u.locator('#nest i').count(),2);assert.equal(await isOpen(),false);
+await mouseAt(30,20);await u.hover('#nest');await W(900);assert.equal(await isOpen(),true);
+const other=(await current())==='Herbert'?'Person One':'Herbert';await fan.evaluate(n=>[...document.querySelectorAll('.b')].find(b=>b.textContent.includes(n)).click(),other);await W(500);assert.equal(await current(),other);assert.equal(await isOpen(),false);
+await u.click('#nest');await W(900);assert.equal(await isOpen(),true);
+const rest=await fan.evaluate(()=>{const r=document.querySelector('.b[data-id]:not([aria-current]) .f').getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]});await mouseAt(rest[0],rest[1]+40);await fan.mouse.move(...rest);await W(1700);assert.notEqual(await current(),other);assert.equal(await isOpen(),false);
+await u.click('#nest');await W(400);await mouseAt(30,20);await W(200);await mouseAt(900,600);await W(800);assert.equal(await isOpen(),false);
+await u.click('#nest');await W(400);await fan.click('[aria-label="Show sidebar"]',{force:true});await W(400);assert.equal(await side(),300);console.log('ok   accounts tuck away and spring out');
 await u.click('#slp');await W(200);assert.match(await u.innerText('#msg'),/asleep/);await u.click('#act');await W(300);
 await a.close();a=await start();u=await find(a,x=>x.includes('ui.html'));await u.waitForTimeout(1500);assert.equal(await u.evaluate(()=>document.querySelector('aside').offsetWidth),300);await list('restart:','Person One / one@example.com','Herbert / two@example.com');assert.equal(await u.evaluate(()=>[document.body.style.getPropertyValue('--c'),document.getElementById('sky').dataset.p].join()),'#8fe0c0,waves');
 for(const n of [0,1]){await u.locator('#list button').nth(n).click();await u.waitForTimeout(400)}assert.deepEqual((await views(a)).flat().sort(),['cookie:[who=one]undefinedundefined','cookie:[who=two]undefinedundefined']);console.log('ok   logins stay separate');
