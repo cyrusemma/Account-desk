@@ -103,7 +103,7 @@ function push() {
 let shift = 0, glide = null;
 function slide() {
   clearInterval(glide); shift = 0;
-  if (!state.look.motion || calm() || state.look.swoosh === 'none') return;
+  if (!state.look.motion || calm() || state.look.swoosh !== 'glide') return;
   const from = Date.now();
   shift = 80;
   glide = setInterval(() => {
@@ -122,11 +122,11 @@ async function swoosh(from, to) {
   const shot = await Promise.race([old.webContents.capturePage().catch(() => null), new Promise(r => setTimeout(r, 250))]);
   if (turn !== swooshes || !win || win.isDestroyed()) return;
   if (!shot || shot.isEmpty() || !acc(to)) { unswoosh(); slide(); layout(); return; }
-  const b = old.getBounds(), img = shot.getSize().width > 1100 ? shot.resize({ width: 1100 }) : shot;
+  const b = old.getBounds(), img = shot.getSize().width > 1600 ? shot.resize({ width: 1600 }) : shot;
   fx.setBounds(b); fx.setBorderRadius(THEMES[state.look.theme].radius);
   win.contentView.addChildView(fx); fx.setVisible(true);
-  fx.webContents.send('swoosh', { img: 'data:image/jpeg;base64,' + img.toJPEG(75).toString('base64'), color: acc(to).color });
-  swooshTimer = setTimeout(() => { unswoosh(); layout(); }, 1800); // never leave the picture hanging
+  fx.webContents.send('swoosh', { img: 'data:image/jpeg;base64,' + img.toJPEG(75).toString('base64'), color: acc(to).color, how: state.look.swoosh });
+  swooshTimer = setTimeout(() => { unswoosh(); layout(); }, 2200); // never leave the picture hanging
 }
 function fxSays(what) {
   if (what === 'ready') { keep = ''; layout(); if (!page) views.get(state.active)?.webContents.focus(); }
@@ -150,7 +150,7 @@ function go(id, url) {
   if (!acc(id)) return;
   spring(false);
   const moved = state.active !== id || !!page;
-  const from = state.active, fly = moved && !page && from !== id && state.look.swoosh === 'particles' && state.look.motion && !calm() && views.has(from) && !views.get(from).failed;
+  const from = state.active, fly = moved && !page && from !== id && ['dust', 'pixels', 'fade'].includes(state.look.swoosh) && state.look.motion && !calm() && views.has(from) && !views.get(from).failed;
   unswoosh();
   state.active = id; page = '';
   let v = views.get(id);
