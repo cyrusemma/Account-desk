@@ -11,7 +11,7 @@ const WIDE = 264, NARROW = 76, STRIP = 6;
 const UI = pathToFileURL(path.join(__dirname, 'ui.html')).href;
 const FILE = () => path.join(app.getPath('userData'), 'accounts.json');
 
-let win, ui, state;
+let win, ui, state, update = '';
 const views = new Map(); // account id -> WebContentsView
 
 const first = () => ({ v: 2, accounts: [cleanAccount({ id: 'acc1' })], active: 'acc1', narrow: false });
@@ -82,7 +82,7 @@ function guard(wc, id) {
 
 function push() {
   if (!ui || ui.webContents.isDestroyed()) return;
-  ui.webContents.send('state', { ...state, bounds: undefined, accounts: state.accounts.map((a, i) => ({ ...a, label: label(a, i) })), colors: COLORS, patterns: PATTERNS, open: state.accounts.filter(a => views.has(a.id)).map(a => ({ id: a.id, loading: views.get(a.id).webContents.isLoading(), error: views.get(a.id).failed || '' })) });
+  ui.webContents.send('state', { ...state, bounds: undefined, version: app.getVersion(), update, accounts: state.accounts.map((a, i) => ({ ...a, label: label(a, i) })), colors: COLORS, patterns: PATTERNS, open: state.accounts.filter(a => views.has(a.id)).map(a => ({ id: a.id, loading: views.get(a.id).webContents.isLoading(), error: views.get(a.id).failed || '' })) });
 }
 function layout() {
   if (!win || win.isDestroyed()) return;
@@ -182,6 +182,21 @@ handle('remove', async id => {
   return true;
 });
 
+// Updates: look on GitHub at the start and every 4 hours, download quietly, then offer a restart.
+// If the restart is ignored, the update installs when the app is closed. Offline or no release: nothing happens.
+let restart = () => {};
+function watchUpdates() {
+  if (!app.isPackaged || process.platform !== 'win32') return;
+  const { autoUpdater } = require('electron-updater');
+  autoUpdater.on('update-downloaded', info => { update = String(info.version); push(); });
+  autoUpdater.on('error', e => console.error('Update check failed:', e.message));
+  const check = () => autoUpdater.checkForUpdates().catch(() => {});
+  restart = () => { if (update) autoUpdater.quitAndInstall(true, true); };
+  check();
+  setInterval(check, 4 * 60 * 60 * 1000);
+}
+handle('update', () => restart());
+
 function menu() {
   const mac = process.platform === 'darwin';
   Menu.setApplicationMenu(Menu.buildFromTemplate([
@@ -219,6 +234,6 @@ function create() {
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
-  app.whenReady().then(() => { state = load(); menu(); create(); app.on('activate', () => { if (!win) create(); }); });
+  app.whenReady().then(() => { state = load(); menu(); create(); watchUpdates(); app.on('activate', () => { if (!win) create(); }); });
   app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
 }

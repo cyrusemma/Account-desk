@@ -8,6 +8,8 @@ function draw() {
   document.body.classList.toggle('narrow', s.narrow);
   $('name').textContent = a?.label || 'No accounts';
   $('note').textContent = a ? a.email || 'Sign in on the right. The name fills in by itself.' : 'Press Add account to start.';
+  $('ver').textContent = 'Version ' + s.version;
+  $('upd').hidden = !s.update; $('upd').textContent = s.narrow ? 'Update' : `Restart to update to ${s.update}`;
   $('nar').textContent = s.narrow ? 'Widen' : 'Narrow';
   const focused = document.activeElement?.dataset?.id;
   $('list').replaceChildren(...s.accounts.map((c, i) => {
@@ -37,6 +39,7 @@ function form(a) { editing = a.id || ''; $('ft').textContent = 'Edit account'; $
 $('edit').onclick = () => form(act()); $('add').onclick = () => { show(); desk.add(); };
 $('open').onclick = () => { $('who').textContent = act().label; $('u').value = ''; $('lerr').textContent = ''; show('l'); $('u').focus(); };
 $('start').onclick = () => desk.home(s.active); $('rel').onclick = () => desk.reload(); $('slp').onclick = () => desk.sleep(s.active);
+$('upd').onclick = () => { $('upd').disabled = true; desk.update(); };
 $('nar').onclick = () => desk.toggle(); $('act').onclick = () => act() && s.open.some(v => v.id === s.active) ? desk.reload() : desk.go(s.active);
 document.querySelectorAll('.x').forEach(b => b.onclick = () => show());
 document.onkeydown = e => { if (e.key === 'Escape') show(); };
