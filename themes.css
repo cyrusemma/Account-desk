@@ -67,6 +67,6 @@
 [data-theme=glass] :is(.bar, #lk, .seg, #setx, #ck, #al button, .three button) { border-width: 1px } [data-theme=glass] .seg { background: #ffffff59 } [data-theme=glass] .seg [aria-pressed=true], [data-theme=glass] #lk[aria-pressed=true] { background: #141210; color: #fff }
 [data-theme=night] { color-scheme: dark; --sheet: #15151ddb; --rule: #ffffff26; --tip: #f4f1ea; --tipon: #141210; --onfill: var(--c) } [data-theme=night] #set { border-radius: 12px; margin: 0 8px 8px 0 } [data-theme=night] :is(.seg [aria-pressed=true], #lk[aria-pressed=true], #setx) { background: var(--c); color: #141210 }
 [data-theme=night] #th button[aria-pressed=true], [data-theme=night] .three button[aria-pressed=true] { outline-color: var(--c) }
-[data-theme=retro] { --sheet: #c3c3c3; --tip: #ffffe1; --tipon: #141210 } [data-theme=retro] #help { border: 1px solid #141210; border-radius: 0 } [data-theme=retro] .seg [aria-pressed=true], [data-theme=retro] .bar .seg [aria-pressed=true] { background: #000080; color: #fff }
+[data-theme=retro] { --sheet: #c3c3c3; --tip: #ffffe1; --tipon: #141210 } [data-theme=retro] #help { border: 1px solid #141210; border-radius: 0 } [data-theme=retro] .seg [aria-pressed=true], [data-theme=retro] .bar .seg [aria-pressed=true] { background: #000080 !important; color: #fff !important }
 [data-theme=retro] :is(#lk, #setx, #ck, #al button) { background: #c3c3c3; color: #141210; border: 2px solid; border-color: #fff #404040 #404040 #fff } [data-theme=retro] .acts button { border-width: 1px }
 .tucked #set { margin-left: 0 }

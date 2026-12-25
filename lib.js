@@ -110,8 +110,8 @@ function findWho(o, depth = 0) {
 }
 const label = (a, i) => a.name || a.who || a.email || hostOf(a.site) || (i > 0 ? 'New account' : 'My account');
 // The sidebar can be pulled to any width; pulled small enough, it snaps to icons only.
-const WIDE = 264, NARROW = 64, MAX = 440, SNAP = 170;
-const cleanWidth = w => Number.isFinite(w) && w >= SNAP ? Math.min(MAX, Math.round(w)) : WIDE;
+const WIDE = 264, NARROW = 64, MAX = 440, SNAP = 200;
+const cleanWidth = w => Number.isFinite(w) && w >= 120 ? Math.max(SNAP, Math.min(MAX, Math.round(w))) : WIDE;
 // Applies a new order, ignoring unknown ids and keeping any account that was left out.
 function reorder(accounts, ids) {
   const want = [...new Set(Array.isArray(ids) ? ids : [])].map(id => accounts.find(a => a.id === id)).filter(Boolean);

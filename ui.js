@@ -5,7 +5,7 @@ const el = (t, c, x) => { const e = document.createElement(t); if (c) e.classNam
 // The service's own logo on a badge, once the app has seen it.
 const badge = a => {
   const e = el('span', 'i', a.badge || [...a.label][0].toUpperCase());
-  if (a.icon) { const g = el('img', 'm'); g.src = a.icon; g.alt = ''; e.append(g); }
+  if (a.icon) e.append(logo(a.icon, 'm'));
   return e;
 };
 // With more than one service, each gets its own section with a heading.
@@ -14,7 +14,7 @@ const doing = a => a.note || a.last?.title || a.brief.items.find(i => i.kind !==
 const sections = () => new Set(s.accounts.map(a => a.service)).size > 1;
 const heading = (tag, service) => {
   const v = s.services[service], h = el(tag, 'sec'); h.title = v.name;
-  if (v.icon) { const g = el('img'); g.src = v.icon; g.alt = ''; h.append(g); }
+  if (v.icon) h.append(logo(v.icon));
   h.append(el('span', '', v.name)); return h;
 };
 const withSections = (tag, draw) => s.accounts.flatMap((a, i) => sections() && a.service !== s.accounts[i - 1]?.service ? [heading(tag, a.service), draw(a, i)] : [draw(a, i)]);
@@ -70,6 +70,9 @@ function arrange(li, id) {
   };
 }
 let shown = '';
+// The list fades out at an edge when there is more to scroll to.
+function edges() { const e = $('scroll'); e.classList.toggle('up', e.scrollTop > 2); e.classList.toggle('down', e.scrollTop + e.clientHeight < e.scrollHeight - 2); }
+$('scroll').onscroll = edges; new ResizeObserver(edges).observe($('scroll'));
 const replay = (e, c) => { e.classList.remove(c); void e.getBoundingClientRect(); e.classList.add(c); };
 function draw() {
   const a = act(), o = Object.fromEntries(s.open.map(v => [v.id, v]));
@@ -81,6 +84,7 @@ function draw() {
   $('tn').textContent = s.set ? 'Settings' : s.dash ? 'Dashboard' : a?.label || 'Account Desk'; $('te').textContent = s.set ? 'Saved as you change them' : s.dash ? 'All accounts' : a ? doing(a) : '';
   $('name').textContent = a?.label || 'No accounts';
   $('note').textContent = a ? a.email || (a.service === 'other' ? where(a) : 'Sign in on the right. The name fills in by itself.') : 'Press Add account to start.';
+  $('note').classList.toggle('one', !!a?.email); $('note').title = a?.email || '';
   $('upd').hidden = !s.update; $('upd').textContent = s.narrow ? 'Update' : `Restart to update to ${s.update}`;
   for (const [id, on] of [['wide', !s.narrow && !s.tuck], ['nar', s.narrow && !s.tuck], ['tuck', s.tuck]]) $(id).setAttribute('aria-pressed', on);
   if (s.set) settings();
@@ -99,6 +103,8 @@ function draw() {
   if (on) { $('pill').style.transform = `translateY(${on.parentElement.offsetTop + $('list').offsetTop}px)`; $('pill').style.height = on.offsetHeight + 'px'; }
   const view = s.dash ? 'dash' : s.set ? 'set' : s.active;
   if (shown && shown !== view) { replay($('tn'), 'pop'); replay($('name'), 'pop'); replay($('buddy'), 'hop'); on?.querySelector('.i').classList.add('pop'); }
+  if (shown !== view) on?.scrollIntoView({ block: 'nearest' });
+  edges();
   shown = view;
   if (focused) $('list').querySelector(`[data-id="${focused}"]`)?.focus();
   for (const i of ['edit', 'open', 'start', 'rel', 'slp']) $(i).disabled = !a;
@@ -173,7 +179,7 @@ function form(a) { editing = a.id || ''; $('ft').textContent = 'Edit account'; $
 $('edit').onclick = () => form(act()); $('add').onclick = async () => {
   if (s.narrow) await desk.toggle();
   $('sv').replaceChildren(...Object.entries(s.services).filter(([id]) => id !== 'other').map(([id, v]) => {
-    const b = el('button'), g = v.icon ? el('img') : el('span', '', v.name[0]); if (v.icon) { g.src = v.icon; g.alt = ''; }
+    const b = el('button'), g = v.icon ? logo(v.icon) : el('span', '', v.name[0]);
     b.type = 'button'; b.dataset.s = id; b.append(g, v.name); b.onclick = () => { show(); desk.add(id); }; return b;
   }));
   $('site').value = ''; $('serr').textContent = ''; show('s'); $('sv').firstChild.focus();
@@ -241,6 +247,6 @@ grip.onpointerdown = e => { if (e.button) return; pulling = true; grip.setPointe
 grip.onpointermove = e => { if (pulling) desk.width(e.clientX); };
 grip.onpointerup = grip.onpointercancel = e => { if (!pulling) return; pulling = false; grip.classList.remove('on'); desk.width(s.narrow ? 0 : s.width, true); };
 grip.ondblclick = () => desk.toggle();
-grip.onkeydown = e => { if (e.key === 'ArrowLeft') desk.width((s.narrow ? 0 : s.width) - 20, true); if (e.key === 'ArrowRight') desk.width(s.narrow ? 180 : s.width + 20, true); };
+grip.onkeydown = e => { if (e.key === 'ArrowLeft') desk.width((s.narrow ? 0 : s.width) - 20, true); if (e.key === 'ArrowRight') desk.width(s.narrow ? 200 : s.width + 20, true); };
 desk.onState(n => { const nar = n.narrow && !s?.narrow; if (s && n.active !== s.active) show(); s = n; if (nar || n.tuck) show(); draw(); });
 desk.ready();

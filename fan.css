@@ -8,7 +8,7 @@
 [data-theme=glass] .f { border-color: #ffffffe6; background: radial-gradient(circle at 32% 24%, #fff, #fff0 46%), color-mix(in srgb, var(--a, #fff) 86%, #fff) } [data-theme=retro] .f { border-radius: 0 }
 .b:hover .f, .b:focus-visible .f { scale: 1.16 } .b:focus-visible { outline: 0 } .b:focus-visible .f { outline: 3px solid var(--tag); outline-offset: 3px }
 .b[aria-current] .f { box-shadow: 0 0 0 3px #fff, 0 0 0 6px #141210 }
-.f img { position: absolute; right: -5px; bottom: -3px; width: 21px; height: 21px; padding: 2px; border-radius: 7px; background: #fff; border: 1.5px solid #141210; object-fit: contain }
+.f img { position: absolute; right: -5px; bottom: -3px; width: 21px; height: 21px; padding: 2px; border-radius: 7px; background: #fff; border: 1.5px solid #141210; object-fit: contain } .f img.pale { background: #141210; border-color: #fff }
 .e { position: absolute; top: -7px; left: 50%; display: flex; gap: 1px; translate: -50% 0 } .e i { width: 17px; height: 17px; border-radius: 50%; background: #fff; border: 2px solid #141210; display: grid; place-items: center }
 .e i::after { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #141210; transform: translate(var(--ex, 0), var(--ey, 0)) }
 .n { position: absolute; top: calc(100% + 4px); left: 50%; translate: -50% 0; max-width: 88px; padding: 2px 7px 3px; border-radius: 9px; background: var(--tag); color: var(--on); font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
