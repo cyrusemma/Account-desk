@@ -64,6 +64,8 @@ jobs:
   # Proves that people on the previous version really get this one.
   update:
     needs: [check, windows]
+    # The app can only see public releases, so there is nothing to test while the repository is private.
+    if: ${{ !github.event.repository.private }}
     runs-on: windows-latest
     timeout-minutes: 15
     steps:

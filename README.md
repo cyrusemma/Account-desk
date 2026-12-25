@@ -42,6 +42,8 @@ GitHub then tests the app on a Windows computer, builds the installer, tries it,
 
 One idea holds it together: every account gets its own Electron *session partition*, a separate set of cookies on your computer. That is why four logins can live side by side. The app never sees your passwords, and your account list stays on your computer.
 
+The **Dashboard** button (Ctrl+0) shows a card per account with your note, recent chats, Claude Code sessions and projects. It reads the titles already listed in the side menu of pages you open, and keeps them only on your computer.
+
 ## Learn from the history
 
 Read the commits from oldest to newest. Each one is a version that runs, with a message saying what was added and why. They were arranged into steps for learning, after the first version was working.

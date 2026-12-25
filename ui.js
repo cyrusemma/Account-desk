@@ -2,6 +2,31 @@ const $ = i => document.getElementById(i);
 let s = null, editing = null, color = '', pattern = 'plain', photo = '';
 const act = () => s.accounts.find(a => a.id === s.active);
 const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }); };
+let drawn = '';
+function dashboard() {
+  $('dash').hidden = !s.dash; $('main').hidden = s.dash; $('dbtn').setAttribute('aria-pressed', s.dash);
+  const now = s.dash ? JSON.stringify([s.accounts, Math.floor(Date.now() / 60000)]) : '';
+  if (now === drawn) return;
+  drawn = now;
+  if (!s.dash) return;
+  $('dash').replaceChildren(...s.accounts.map(a => {
+    const card = el('article', 'card'), h = el('header'), t = el('div'), f = el('footer'), b = el('button', '', 'Open');
+    card.style.setProperty('--a', a.color); h.dataset.p = a.photo ? 'plain' : a.pattern;
+    t.append(el('h2', '', a.label), el('p', '', a.email || 'Not signed in yet')); h.append(el('span', 'i', a.badge || [...a.label][0].toUpperCase()), t); card.append(h);
+    if (a.note) card.append(el('p', 'work', a.note));
+    for (const [kind, title] of [['code', 'Claude Code'], ['chat', 'Recent chats'], ['project', 'Projects']]) {
+      const items = a.brief.items.filter(i => i.kind === kind);
+      if (!items.length) continue;
+      const ul = el('ul');
+      ul.append(...items.map(i => { const li = el('li'), x = el('button', '', i.title); x.title = i.title; x.onclick = () => desk.open(a.id, i.url); li.append(x); return li; }));
+      card.append(el('h3', '', title), ul);
+    }
+    if (!a.brief.items.length) card.append(el('p', 'none', 'Open this account once and its recent chats will show here. For Claude Code sessions, visit its Code page.'));
+    b.onclick = () => desk.go(a.id); b.setAttribute('aria-label', 'Open ' + a.label);
+    f.append(el('span', '', a.brief.at ? 'Seen ' + ago(a.brief.at) : ''), b); card.append(f); return card;
+  }));
+}
 // Drag an account up or down, or press Alt with the up or down arrow.
 let held = '';
 const move = (id, target, after) => {
@@ -39,13 +64,14 @@ function draw() {
     const li = el('li'), b = el('button'), t = el('span', 't'), k = el('span', 'i', c.badge || [...c.label][0].toUpperCase());
     k.style.setProperty('--a', c.color); b.dataset.id = c.id; b.title = c.label + (i < 9 ? ` (Ctrl+${i + 1})` : '');
     t.append(el('b', '', c.label), el('span', '', o[c.id]?.error ? 'Not loading' : o[c.id]?.loading ? 'Loading…' : c.note || c.email || 'Not signed in yet'));
-    b.append(k, t); b.setAttribute('aria-label', c.label); if (c.id === s.active) b.setAttribute('aria-current', 'true');
+    b.append(k, t); b.setAttribute('aria-label', c.label); if (!s.dash && c.id === s.active) b.setAttribute('aria-current', 'true');
     b.onclick = () => desk.go(c.id); li.append(b); arrange(li, c.id); return li;
   }));
   if (focused) $('list').querySelector(`[data-id="${focused}"]`)?.focus();
   for (const i of ['edit', 'open', 'start', 'rel', 'slp']) $(i).disabled = !a;
   const v = a && o[a.id];
   $('msg').textContent = !a ? 'Add an account to begin.' : !v ? `${a.label} is asleep to save memory.` : v.error ? `${a.label} did not load: ${v.error}` : 'Opening…';
+  dashboard();
   $('act').hidden = !a || (v && !v.error); $('act').textContent = v ? 'Try again' : 'Wake up';
 }
 function show(w) { $('home').style.display = w ? 'none' : 'contents'; $('f').hidden = w !== 'f'; $('l').hidden = w !== 'l'; if (s) look(w === 'f' ? { color, pattern, photo } : act() || { color: '#d8d2c8' }); }
@@ -62,6 +88,7 @@ function form(a) { editing = a.id || ''; $('ft').textContent = 'Edit account'; $
 $('edit').onclick = () => form(act()); $('add').onclick = () => { show(); desk.add(); };
 $('open').onclick = () => { $('who').textContent = act().label; $('u').value = ''; $('lerr').textContent = ''; show('l'); $('u').focus(); };
 $('start').onclick = () => desk.home(s.active); $('rel').onclick = () => desk.reload(); $('slp').onclick = () => desk.sleep(s.active);
+$('dbtn').onclick = () => desk.dashboard();
 $('upd').onclick = () => { $('upd').disabled = true; desk.update(); };
 $('nar').onclick = () => desk.toggle(); $('act').onclick = () => act() && s.open.some(v => v.id === s.active) ? desk.reload() : desk.go(s.active);
 document.querySelectorAll('.x').forEach(b => b.onclick = () => show());

@@ -1,7 +1,7 @@
 {
   "name": "account-desk",
   "productName": "Account Desk",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "All your Claude accounts in one window, each with its own login",
   "private": true,
   "main": "main.js",

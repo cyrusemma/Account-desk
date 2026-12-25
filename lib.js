@@ -8,13 +8,33 @@ function isClaude(u, home) {
   if (home && !home.startsWith('https://claude.ai/') && p.origin === parse(home).origin) return true;
   return p.protocol === 'https:' && !p.username && (p.hostname === 'claude.ai' || p.hostname.endsWith('.claude.ai')) && !p.port;
 }
-function cleanAccount(a) {
+// Turns the links in a Claude page's side menu into a short brief: chats, Claude Code sessions and projects.
+const KINDS = { chat: 6, code: 6, project: 4 };
+function cleanBrief(b, home) {
+  const seen = new Set(), count = {}, items = [];
+  for (const x of Array.isArray(b?.items) ? b.items : []) {
+    const p = parse(x?.url), title = String(x?.title || '').trim().split('\n')[0].slice(0, 120);
+    const kind = p && /^\/(chat|code|project)\/[\w-]{6,}\/?$/.exec(p.pathname)?.[1];
+    if (!kind || !title || !isClaude(x.url, home)) continue;
+    const url = p.origin + p.pathname;
+    if (seen.has(url) || (count[kind] = (count[kind] || 0) + 1) > KINDS[kind]) continue;
+    seen.add(url); items.push({ title, url, kind });
+  }
+  return { at: Number.isFinite(b?.at) ? b.at : 0, items };
+}
+// The menu shows different things on different pages, so only the kinds just seen replace the older ones.
+function mergeBrief(old, now) {
+  const fresh = new Set(now.items.map(i => i.kind));
+  return { at: now.items.length ? now.at : old.at, items: [...now.items, ...old.items.filter(i => !fresh.has(i.kind))] };
+}
+function cleanAccount(a, home) {
   const id = String(a?.id || '');
   if (!/^[a-z0-9]{1,40}$/.test(id)) return null;
   // name is what the user typed; while it is empty the sidebar shows the signed-in name or email.
   return { id, name: String(a.name || '').trim().slice(0, 60), who: String(a.who || '').slice(0, 80), email: String(a.email || '').slice(0, 200), color: COLORS.includes(a.color) ? a.color : COLORS[0], note: String(a.note || '').trim().slice(0, 300),
     pattern: PATTERNS.includes(a.pattern) ? a.pattern : 'plain', badge: [...String(a.badge || '').trim()].slice(0, 8).join(''),
-    photo: /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(a.photo || '') && a.photo.length < 900000 ? a.photo : '' };
+    photo: /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(a.photo || '') && a.photo.length < 900000 ? a.photo : '',
+    brief: cleanBrief(a.brief, home) };
 }
 // Finds the signed-in person in whatever shape the account data has.
 function findWho(o, depth = 0) {
@@ -33,4 +53,4 @@ function reorder(accounts, ids) {
   const want = [...new Set(Array.isArray(ids) ? ids : [])].map(id => accounts.find(a => a.id === id)).filter(Boolean);
   return [...want, ...accounts.filter(a => !want.includes(a))];
 }
-module.exports = { NARROW, SNAP, cleanWidth, reorder, PATTERNS, findWho, label, COLORS, isWeb, isClaude, cleanAccount };
+module.exports = { cleanBrief, mergeBrief, NARROW, SNAP, cleanWidth, reorder, PATTERNS, findWho, label, COLORS, isWeb, isClaude, cleanAccount };

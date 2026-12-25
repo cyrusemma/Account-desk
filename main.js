@@ -3,15 +3,16 @@ const { app, BaseWindow, WebContentsView, Menu, ipcMain, session, shell, dialog 
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
-const { isClaude, isWeb, cleanAccount, findWho, label, reorder, cleanWidth, COLORS, PATTERNS, NARROW, SNAP } = require('./lib');
+const { isClaude, isWeb, cleanAccount: clean, cleanBrief, mergeBrief, findWho, label, reorder, cleanWidth, COLORS, PATTERNS, NARROW, SNAP } = require('./lib');
 
 // HOME can only be overridden when running from source, for tests.
 const HOME = (!app.isPackaged && process.env.DESK_HOME) || 'https://claude.ai/';
+const cleanAccount = a => clean(a, HOME);
 const STRIP = 6;
 const UI = pathToFileURL(path.join(__dirname, 'ui.html')).href;
 const FILE = () => path.join(app.getPath('userData'), 'accounts.json');
 
-let win, ui, state, update = '';
+let win, ui, state, update = '', dash = false;
 const views = new Map(); // account id -> WebContentsView
 
 const first = () => ({ v: 2, accounts: [cleanAccount({ id: 'acc1' })], active: 'acc1', narrow: false, width: cleanWidth() });
@@ -19,7 +20,7 @@ const nameOf = id => { const i = state.accounts.findIndex(a => a.id === id); ret
 function load() {
   try {
     const s = JSON.parse(fs.readFileSync(FILE(), 'utf8'));
-    let accounts = s.accounts.map(cleanAccount).filter(Boolean);
+    let accounts = s.accounts.map(a => cleanAccount(a)).filter(Boolean);
     // Version 1 began with four made-up names: keep only the ones that were opened, and let sign-in name them.
     if (!s.v) accounts = accounts.filter(a => fs.existsSync(path.join(app.getPath('userData'), 'Partitions', a.id))).map(a => ({ ...a, name: '' }));
     if (!accounts.length && !s.v) return first();
@@ -82,7 +83,7 @@ function guard(wc, id) {
 
 function push() {
   if (!ui || ui.webContents.isDestroyed()) return;
-  ui.webContents.send('state', { ...state, bounds: undefined, version: app.getVersion(), update, accounts: state.accounts.map((a, i) => ({ ...a, label: label(a, i) })), colors: COLORS, patterns: PATTERNS, open: state.accounts.filter(a => views.has(a.id)).map(a => ({ id: a.id, loading: views.get(a.id).webContents.isLoading(), error: views.get(a.id).failed || '' })) });
+  ui.webContents.send('state', { ...state, bounds: undefined, version: app.getVersion(), update, dash, accounts: state.accounts.map((a, i) => ({ ...a, label: label(a, i) })), colors: COLORS, patterns: PATTERNS, open: state.accounts.filter(a => views.has(a.id)).map(a => ({ id: a.id, loading: views.get(a.id).webContents.isLoading(), error: views.get(a.id).failed || '' })) });
 }
 function layout() {
   if (!win || win.isDestroyed()) return;
@@ -90,12 +91,12 @@ function layout() {
   ui.setBounds({ x: 0, y: 0, width: w, height: h });
   for (const [id, v] of views) {
     v.setBounds({ x: side, y: STRIP, width: Math.max(0, w - side), height: Math.max(0, h - STRIP) });
-    v.setVisible(id === state.active && !v.failed);
+    v.setVisible(!dash && id === state.active && !v.failed);
   }
 }
 function go(id, url) {
   if (!acc(id)) return;
-  state.active = id;
+  state.active = id; dash = false;
   let v = views.get(id);
   if (!v) {
     v = new WebContentsView({ webPreferences: prefs(id) });
@@ -104,8 +105,8 @@ function go(id, url) {
     const wc = v.webContents;
     guard(wc, id);
     wc.on('did-start-loading', push);
-    wc.on('did-stop-loading', () => { push(); identify(id); });
-    wc.on('did-navigate-in-page', () => identify(id));
+    wc.on('did-stop-loading', () => { push(); identify(id); brief(id); });
+    wc.on('did-navigate-in-page', () => { identify(id); brief(id); });
     wc.on('did-fail-load', (_e, code, desc, _u, main) => { if (main && code !== -3) { v.failed = desc || 'Page did not load'; layout(); push(); } });
     wc.on('render-process-gone', (_e, d) => { if (d.reason !== 'clean-exit') { v.failed = 'This page stopped working'; layout(); push(); } });
     url ||= HOME;
@@ -133,6 +134,27 @@ function identify(id) {
     save(); push();
   }, 1200));
 }
+// The dashboard's briefs come from the side menu of pages you already have open: titles and links only.
+// It never opens a chat, loads anything extra or sends a message. The brief is kept with the account list on this computer.
+const briefTimers = new Map();
+function brief(id, wait = 3500) {
+  clearTimeout(briefTimers.get(id));
+  briefTimers.set(id, setTimeout(async () => {
+    const wc = views.get(id)?.webContents;
+    if (!wc || wc.isDestroyed() || !isClaude(wc.getURL(), HOME)) return;
+    let links = [];
+    try { links = await wc.executeJavaScriptInIsolatedWorld(7, [{ code: `[...document.querySelectorAll('nav a[href],aside a[href]')].slice(0,300).map(a=>({url:a.href,title:(a.innerText||a.getAttribute('aria-label')||'').trim()}))` }]); } catch {}
+    const a = acc(id);
+    if (!a) return;
+    const next = mergeBrief(a.brief, cleanBrief({ at: Date.now(), items: links }, HOME));
+    if (next.at === a.brief.at) return;
+    a.brief = next; save(); push();
+  }, wait));
+}
+function dashboard() {
+  dash = !dash; layout(); push();
+  if (dash) { for (const id of views.keys()) brief(id, 0); ui.webContents.focus(); } else if (state.active) go(state.active);
+}
 function sleep(id) {
   const v = views.get(id);
   if (!v) return;
@@ -150,6 +172,8 @@ function handle(name, fn) {
 handle('ready', () => push());
 handle('go', id => go(String(id)));
 handle('home', id => go(String(id), HOME));
+handle('dashboard', dashboard);
+handle('open', (id, url) => { if (isClaude(String(url), HOME)) go(String(id), String(url)); });
 handle('reload', reload);
 handle('toggle', toggle);
 handle('width', (w, done) => {
@@ -212,6 +236,7 @@ function menu() {
     { label: 'Accounts', submenu: [
       ...Array.from({ length: 9 }, (_, i) => ({ label: `Account ${i + 1}`, accelerator: `CmdOrCtrl+${i + 1}`, click: () => state.accounts[i] && go(state.accounts[i].id) })),
       { type: 'separator' },
+      { label: 'Dashboard', accelerator: 'CmdOrCtrl+0', click: dashboard },
       { label: 'Narrow sidebar', accelerator: 'CmdOrCtrl+Shift+S', click: toggle },
       ...(mac ? [] : [{ type: 'separator' }, { role: 'quit' }])] },
     { role: 'editMenu' },
