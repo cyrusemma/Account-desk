@@ -7,7 +7,20 @@ const THEMES = {
   night: { inset: 8, radius: 12, symbol: '#f4f1ea' },
   retro: { inset: 4, radius: 0, symbol: '#141210' },
 };
-const cleanLook = l => ({ theme: Object.hasOwn(THEMES, l?.theme) ? l.theme : 'bold', motion: l?.motion !== false, buddy: l?.buddy !== false });
+// Black text sits on every account colour, so a very dark choice is lightened until that text is easy to read.
+function readable(c) {
+  if (!/^#[0-9a-f]{6}$/i.test(c || '')) return '';
+  let v = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
+  const light = () => v.map(x => (x /= 255) <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4).reduce((t, x, i) => t + x * [.2126, .7152, .0722][i], 0);
+  while (light() < .24) v = v.map(x => Math.min(255, Math.round(x + (255 - x) * .06 + 1)));
+  return '#' + v.map(x => x.toString(16).padStart(2, '0')).join('');
+}
+// Clips: pieces of text you chose to keep, and where each one came from.
+const CLIPS = 60, PANEL = 320;
+const cleanClips = list => (Array.isArray(list) ? list : []).filter(c => typeof c?.text === 'string' && c.text.trim() && /^[a-z0-9]{1,40}$/.test(c.id || '')).slice(0, CLIPS)
+  .map(c => ({ id: c.id, text: c.text.slice(0, 200000), at: Number(c.at) || 0, account: String(c.account || '').slice(0, 40), label: String(c.label || '').slice(0, 80), kind: String(c.kind || '').slice(0, 80), color: readable(c.color) || '#d8d2c8', title: String(c.title || '').slice(0, 120), url: isWeb(c.url) ? c.url.slice(0, 500) : '' }));
+const SWITCH = ['dust', 'pixels', 'fade', 'glide', 'none'];
+const cleanLook = l => ({ tint: readable(l?.tint), swoosh: SWITCH.includes(l?.swoosh) ? l.swoosh : 'dust', rest: l?.rest !== false, resume: l?.resume === true, hints: l?.hints !== false, clips: ['ask', 'auto', 'off'].includes(l?.clips) ? l.clips : 'ask', theme: Object.hasOwn(THEMES, l?.theme) ? l.theme : 'bold', motion: l?.motion !== false, buddy: l?.buddy !== false });
 const parse = u => { try { return new URL(u); } catch { return null; } };
 const isWeb = u => parse(u)?.protocol === 'https:';
 // Everything the app knows about a service lives here. To add another one, add a block.
@@ -22,13 +35,28 @@ const SERVICES = {
     name: 'ChatGPT', home: 'https://chatgpt.com/', host: 'chatgpt.com', code: 'Codex', who: ['/api/auth/session'],
     links: { chat: /^(\/g\/[\w-]+)?\/c\/[\w-]{6,}\/?$/, code: /^\/codex\/tasks\/[\w-]{6,}\/?$/, project: /^\/g\/g-p-[\w-]+(\/project)?\/?$/ },
   },
+  gemini: {
+    // Gemini has no address that says who is signed in, so the name comes from the label on the profile picture.
+    name: 'Gemini', home: 'https://gemini.google.com/app', host: 'gemini.google.com', code: '', who: [], face: 'a[aria-label*="@"],button[aria-label*="@"]',
+    menu: 'bard-sidenav a[href],conversations-list a[href],[role=navigation] a[href]',
+    links: { chat: /^\/(u\/\d+\/)?(app|gem\/[\w-]+)\/[0-9a-f]{8,}\/?$/, code: /^$/, project: /^\/(u\/\d+\/)?gem\/[\w-]{4,}\/?$/ },
+  },
+  // Any other website. The account itself says which one (site).
+  other: { name: 'Other websites', home: '', host: '', code: '', who: [], links: { chat: /^$/, code: /^$/, project: /^$/ } },
 };
+const hostOf = u => (parse(u)?.hostname || '').replace(/^www\./, '');
+// Turns what someone types ("notion.so") into a safe address, or '' if it is not a normal website.
+function cleanSite(u) {
+  const t = String(u || '').trim().slice(0, 500), p = parse(/^[a-z][a-z0-9+.-]*:/i.test(t) ? t : 'https://' + t);
+  return p && p.protocol === 'https:' && !p.username && !p.port && /\.[a-z][a-z0-9-]+$/i.test(p.hostname) ? p.href : '';
+}
 // True only for the service's real site. "home" is a fake site when testing.
 function belongs(u, service, home) {
   const p = parse(u), s = SERVICES[service];
   if (!p || !s) return false;
   if (home && home !== s.home && p.origin === parse(home).origin) return true;
-  return p.protocol === 'https:' && !p.username && !p.port && (p.hostname === s.host || p.hostname.endsWith('.' + s.host));
+  const host = s.host || hostOf(home);
+  return !!host && p.protocol === 'https:' && !p.username && !p.port && (p.hostname === host || p.hostname.endsWith('.' + host));
 }
 const cleanIcon = d => typeof d === 'string' && d.length < 300000 && /^data:image\/(png|svg\+xml|x-icon|vnd\.microsoft\.icon|webp|jpeg|gif);base64,[A-Za-z0-9+/=]+$/.test(d) ? d : '';
 // Turns the links in a Claude page's side menu into a short brief: chats, Claude Code sessions and projects.
@@ -50,15 +78,27 @@ function mergeBrief(old, now) {
   const fresh = new Set(now.items.map(i => i.kind));
   return { at: now.items.length ? now.at : old.at, items: [...now.items, ...old.items.filter(i => !fresh.has(i.kind))] };
 }
+// The last thing you had open: a chat with its title, or any page on another website.
+const EMPTY = /^(claude|chatgpt|gemini|google gemini|new chat|new conversation|loading\.*|untitled)?$/i;
+const tidyTitle = t => String(t || '').trim().split('\n')[0].replace(/\s+[-–—|]\s+(claude|chatgpt|gemini|google gemini)$/i, '').replace(/^chatgpt\s+[-–—|]\s+/i, '').trim().slice(0, 120);
+function cleanLast(l, service, home) {
+  const title = tidyTitle(l?.title), at = Number.isFinite(l?.at) ? l.at : 0;
+  if (EMPTY.test(title)) return null;
+  if (service === 'other') return belongs(l.url, service, home) ? { title, url: l.url.slice(0, 500), at } : null;
+  const i = cleanBrief({ items: [{ ...l, title }] }, service, home).items[0];
+  return i && i.kind !== 'project' ? { title, url: i.url, at } : null;
+}
 function cleanAccount(a, homes) {
   const service = Object.hasOwn(SERVICES, a?.service) ? a.service : 'claude';
   const id = String(a?.id || '');
   if (!/^[a-z0-9]{1,40}$/.test(id)) return null;
+  const site = service === 'other' ? cleanSite(a.site) : '', home = homes?.[service] || site;
+  if (service === 'other' && !site) return null;
   // name is what the user typed; while it is empty the sidebar shows the signed-in name or email.
-  return { id, service, name: String(a.name || '').trim().slice(0, 60), who: String(a.who || '').slice(0, 80), email: String(a.email || '').slice(0, 200), color: COLORS.includes(a.color) ? a.color : COLORS[0], note: String(a.note || '').trim().slice(0, 300),
+  return { id, service, site, last: cleanLast(a.last, service, home), name: String(a.name || '').trim().slice(0, 60), who: String(a.who || '').slice(0, 80), email: String(a.email || '').slice(0, 200), color: readable(a.color) || COLORS[0], note: String(a.note || '').trim().slice(0, 300),
     pattern: PATTERNS.includes(a.pattern) ? a.pattern : 'plain', badge: [...String(a.badge || '').trim()].slice(0, 8).join(''),
     photo: /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(a.photo || '') && a.photo.length < 900000 ? a.photo : '',
-    brief: cleanBrief(a.brief, service, homes?.[service]) };
+    brief: cleanBrief(a.brief, service, home) };
 }
 // Finds the signed-in person in whatever shape the account data has.
 function findWho(o, depth = 0) {
@@ -68,7 +108,7 @@ function findWho(o, depth = 0) {
   for (const k of ['account', 'user', 'data']) { const r = findWho(o[k], depth + 1); if (r) return r; }
   return null;
 }
-const label = (a, i) => a.name || a.who || a.email || (i > 0 ? 'New account' : 'My account');
+const label = (a, i) => a.name || a.who || a.email || hostOf(a.site) || (i > 0 ? 'New account' : 'My account');
 // The sidebar can be pulled to any width; pulled small enough, it snaps to icons only.
 const WIDE = 264, NARROW = 64, MAX = 440, SNAP = 170;
 const cleanWidth = w => Number.isFinite(w) && w >= SNAP ? Math.min(MAX, Math.round(w)) : WIDE;
@@ -83,8 +123,8 @@ function grouped(accounts) { return Object.keys(SERVICES).flatMap(k => accounts.
 // They stand on arcs around the corner. Each service starts a new arc, and everything shrinks to fit a small window.
 function fanSpots(services, w, h) {
   const at = (r, t) => ({ x: 30 + r * Math.cos(t), y: -20 + r * Math.sin(t) });
-  const spots = [{ ...at(92, .58), d: 42 }, { ...at(92, 1.36), d: 42 }];
-  let r = 74;
+  const spots = [.5, .96, 1.42].map(t => ({ ...at(106, t), d: 40 })); // dashboard, sidebar, settings
+  let r = 82;
   for (const s of Object.keys(SERVICES)) {
     let left = services.filter(x => x === s).length;
     while (left > 0) {
@@ -97,4 +137,4 @@ function fanSpots(services, w, h) {
   const reach = r + 56, k = Math.min(1, w / (reach + 40), h / (reach + 34)), fit = v => Math.round(v * k * 10) / 10;
   return { spots: spots.map(p => ({ x: fit(p.x), y: fit(p.y), d: fit(p.d) })), reach: Math.round(reach * k), width: Math.round((reach + 40) * k), height: Math.round((reach + 34) * k) };
 }
-module.exports = { fanSpots, THEMES, cleanLook, cleanBrief, mergeBrief, NARROW, SNAP, cleanWidth, reorder, grouped, PATTERNS, findWho, label, COLORS, isWeb, SERVICES, belongs, cleanIcon, cleanAccount };
+module.exports = { cleanClips, tidyTitle, PANEL, readable, hostOf, cleanSite, cleanLast, fanSpots, THEMES, cleanLook, cleanBrief, mergeBrief, NARROW, SNAP, cleanWidth, reorder, grouped, PATTERNS, findWho, label, COLORS, isWeb, SERVICES, belongs, cleanIcon, cleanAccount };

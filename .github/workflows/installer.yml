@@ -1,0 +1,42 @@
+# Shows what the installer looks like on a real Windows computer. Runs only when the installer's look changes.
+# The log holds the pictures as text, between BEGIN and END.
+name: Installer picture
+on:
+  push:
+    branches-ignore: [main]
+    paths: ['build/**', '.github/workflows/installer.yml']
+permissions:
+  contents: read
+jobs:
+  picture:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run pack
+      - name: Take pictures while it installs
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          Add-Type -TypeDefinition 'using System;using System.Text;using System.Collections.Generic;using System.Runtime.InteropServices;public class E{delegate bool P(IntPtr h,IntPtr l);[DllImport("user32.dll")]static extern bool EnumChildWindows(IntPtr h,P p,IntPtr l);[DllImport("user32.dll",CharSet=CharSet.Unicode)]static extern int GetClassName(IntPtr h,StringBuilder s,int n);[DllImport("user32.dll")]static extern int GetDlgCtrlID(IntPtr h);[DllImport("user32.dll")]static extern bool GetWindowRect(IntPtr h,int[] r);[DllImport("user32.dll")]static extern bool IsWindowVisible(IntPtr h);public static string All(IntPtr w){var o=new List<string>();P p=(h,l)=>{var s=new StringBuilder(99);GetClassName(h,s,99);var r=new int[4];GetWindowRect(h,r);o.Add(s+" id="+GetDlgCtrlID(h)+" shown="+IsWindowVisible(h)+" "+string.Join(",",r));return true;};p(w,IntPtr.Zero);EnumChildWindows(w,p,IntPtr.Zero);return string.Join("\n",o);}}'
+          $p = Start-Process dist/Account-Desk-Setup.exe -PassThru
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $shots = @()
+          foreach ($i in 1..14) {
+            Start-Sleep 1
+            if ($p.HasExited) { "Finished after about $i seconds, code $($p.ExitCode)"; break }
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen(0, 0, 0, 0, $b.Size)
+            $p.Refresh(); if ($i -in 2, 6) { [E]::All($p.MainWindowHandle) }
+            $shots += $bmp
+          }
+          foreach ($i in 1, 4, ($shots.Count - 1)) {
+            $f = "$PWD/shot.jpg"; $shots[$i].Save($f, [System.Drawing.Imaging.ImageFormat]::Jpeg)
+            "BEGIN$i"; [Convert]::ToBase64String([IO.File]::ReadAllBytes($f), 'InsertLineBreaks'); "END$i"
+          }
+          Wait-Process -Id $p.Id -Timeout 60 -ErrorAction SilentlyContinue
+          $p.Refresh(); if (-not $p.HasExited) { throw 'The installer did not finish' }
+          if (-not (Test-Path "$env:LOCALAPPDATA/Programs/account-desk/Account Desk.exe") -and -not (Get-ChildItem "$env:LOCALAPPDATA/Programs" -Recurse -Filter 'Account Desk.exe')) { throw 'Not installed' }

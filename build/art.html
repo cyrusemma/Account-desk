@@ -1,0 +1,22 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+/* The little film shown while Account Desk installs. make-art.js turns it into build/art-*.avi. */
+* { box-sizing: border-box } body { margin: 0; width: 440px; height: 250px; overflow: hidden; background: #ffd23f; color: #141210; font: 16px Inter, "Segoe UI", sans-serif; position: relative }
+h1 { position: absolute; left: 32px; top: 30px; margin: 0; font-size: 27px; letter-spacing: -.5px } #m { position: absolute; left: 32px; top: 70px; font-size: 17px; font-weight: 500 }
+.b { position: absolute; top: 134px; width: 52px; height: 52px; margin-left: -26px; border: 3px solid #141210; border-radius: 15px; display: grid; place-items: center; font-weight: 800; font-size: 23px }
+svg { position: absolute; top: 189px; left: 0; overflow: visible } #floor { position: absolute; left: 0; right: 0; bottom: 0; height: 24px; background: #141210 }
+</style></head><body><h1>Account Desk</h1><div id="m"></div><div id="bs"></div>
+<svg id="w" width="42" height="39" viewBox="0 0 30 28"><g id="l" fill="none" stroke="#141210" stroke-width="2" stroke-linecap="round"><path/><path/></g><g id="o"><path d="M4 14C4 6 8 2 15 2s11 4 11 12-4 9-11 9S4 22 4 14Z" fill="#fff" stroke="#141210" stroke-width="2"/><g id="e" fill="#141210"><circle cx="14" cy="11" r="2"/><circle cx="21" cy="11" r="2"/></g><path d="M15.500 16q2.500 2 5 0" fill="none" stroke="#141210" stroke-width="2" stroke-linecap="round"/></g></svg><div id="floor"></div>
+<script>
+const says = ['Setting up your desk…', 'One place for all your AI accounts', 'Every account keeps its own sign-in', 'Copy in one chat, paste in another', 'Your sign-ins stay on this computer'], LONG = 15, $ = i => document.getElementById(i);
+const bs = [['W', '#fff'], ['H', '#ff8a75'], ['S', '#7cc6ff'], ['I', '#c9a7ff'], ['+', '#a6e3a1']].map(([t, c], i) => { const b = document.createElement('div'); b.className = 'b'; b.textContent = t; b.style.background = c; b.style.left = 72 + i * 74 + 'px'; $('bs').append(b); return b; });
+// Everything is worked out from the time, so the film always comes out the same and loops without a jump.
+window.at = t => {
+  const each = LONG / says.length, n = Math.floor(t / each), x = -46 + (t / LONG) * 532, step = Math.sin(t * Math.PI * 4);
+  $('m').textContent = says[n]; $('m').style.transform = `translateY(${Math.max(0, 1 - (t - n * each) * 5) ** 2 * 10}px)`;
+  $('w').style.left = x + 'px'; $('o').setAttribute('transform', `translate(0 ${-Math.abs(step) * 1.5})`);
+  $('l').children[0].setAttribute('d', `M11 21L${11 + step * 2.5} 26`); $('l').children[1].setAttribute('d', `M19 21L${19 - step * 2.5} 26`); $('e').setAttribute('transform', t % 3 > 2.85 ? 'translate(0 9.900) scale(1 .1)' : '');
+  // The badges hop as the walker passes under them.
+  bs.forEach((b, i) => { const d = (x + 21 - (72 + i * 74)) / 46, up = Math.abs(d) < 1 ? Math.cos(d * Math.PI / 2) ** 2 : 0; b.style.transform = `translateY(${-up * 16}px) rotate(${up * (i % 2 ? 7 : -7)}deg)`; });
+};
+at(0);
+</script></body></html>

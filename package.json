@@ -1,8 +1,8 @@
 {
   "name": "account-desk",
   "productName": "Account Desk",
-  "version": "1.7.0",
-  "description": "All your Claude and ChatGPT accounts in one window, each with its own login",
+  "version": "1.8.0",
+  "description": "All your Claude, ChatGPT and Gemini accounts in one window, each with its own login",
   "private": true,
   "main": "main.js",
   "scripts": {
@@ -29,7 +29,12 @@
       "ui.js",
       "fan.html",
       "fan.css",
-      "fan.js"
+      "fan.js",
+      "fx.html",
+      "fx.js",
+      "note.html",
+      "note.css",
+      "note.js"
     ],
     "win": {
       "target": [

@@ -3,7 +3,7 @@ const el = (t, c, x) => { const e = document.createElement(t); if (c) e.classNam
 const nav = document.getElementById('fan'), body = document.body, HOLD = 750, CORNER = { x: 30, y: -20 };
 let s = null, bubbles = [], mouse = null, frame = 0, opened = 0, drawn = '', holding = null, timer = 0;
 const lively = () => s.look.motion && !s.calm;
-const ICONS = { dash: 'M3 3h7v9H3zM12 3h7v5h-7zM3 14h7v5H3zM12 10h7v9h-7z', side: 'M3 3h5v16H3zM10 3h9v16h-9z' };
+const ICONS = { dash: 'M3 3h7v9H3zM12 3h7v5h-7zM3 14h7v5H3zM12 10h7v9h-7z', side: 'M3 4h16v2.500H3zM3 9.750h10v2.500H3zM3 15.500h16V18H3zM19 7.500v7l-4-3.500z', gear: 'M9.500 2h3l.5 2.600 1.900.800 2.200-1.500 2.100 2.100-1.500 2.200.800 1.900 2.500.400v3l-2.500.500-.8 1.900 1.500 2.200-2.100 2.100-2.200-1.500-1.900.800-.5 2.500h-3L9 19.500l-1.900-.8-2.200 1.500-2.100-2.100 1.500-2.200-.8-1.900L1 13.500v-3l2.500-.4.800-1.900-1.500-2.200 2.100-2.100 2.200 1.500 1.900-.8zM11 8a3.200 3.200 0 1 0 0 6.400A3.200 3.200 0 0 0 11 8z' };
 function icon(d) {
   const v = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS(v.namespaceURI, 'path');
   v.setAttribute('viewBox', '0 0 22 22'); v.setAttribute('width', '20'); p.setAttribute('d', d); v.append(p); return v;
@@ -20,7 +20,7 @@ function bubble(spot, name, face, pick, color) {
   return { e, pick, home: spot, x: CORNER.x, y: CORNER.y, vx: 0, vy: 0, phase: Math.random() * 6 };
 }
 function build() {
-  const now = JSON.stringify([s.accounts.map(a => [a.id, a.label, a.badge, a.color, a.service]), s.fan, s.active, s.dash, s.services, s.look]);
+  const now = JSON.stringify([s.accounts.map(a => [a.id, a.label, a.badge, a.color, a.icon]), s.fan, s.active, s.dash, s.services, s.look]);
   if (now === drawn) return;
   drawn = now; stop();
   const old = bubbles, { spots } = s.fan;
@@ -28,15 +28,16 @@ function build() {
   bubbles = [
     bubble(spots[0], 'Dashboard', icon(ICONS.dash), () => desk.dashboard()),
     bubble(spots[1], 'Show sidebar', icon(ICONS.side), () => desk.tuck()),
+    bubble(spots[2], 'Settings', icon(ICONS.gear), () => desk.settings()),
     ...s.accounts.map((a, i) => {
-      const b = bubble(spots[i + 2], a.label, a.badge || [...a.label][0].toUpperCase(), () => desk.go(a.id), a.color), f = b.e.querySelector('.f'), v = s.services[a.service];
-      if (v.icon) { const g = el('img'); g.src = v.icon; g.alt = ''; f.append(g); }
+      const b = bubble(spots[i + 3], a.label, a.badge || [...a.label][0].toUpperCase(), () => desk.go(a.id), a.color), f = b.e.querySelector('.f');
+      if (a.icon) { const g = el('img'); g.src = a.icon; g.alt = ''; f.append(g); }
       if (s.look.buddy) { b.eyes = el('span', 'e'); b.eyes.append(el('i'), el('i')); f.append(b.eyes); }
-      b.e.setAttribute('aria-label', `${a.label}, ${v.name}`); b.e.dataset.id = a.id; b.e.prepend(ring());
+      b.e.setAttribute('aria-label', `${a.label}, ${a.kind}`); b.e.dataset.id = a.id; b.e.prepend(ring());
       if (!s.dash && a.id === s.active) b.e.setAttribute('aria-current', 'true'); else b.hold = true;
       return b;
     })];
-  bubbles.slice(0, 2).forEach(b => b.e.classList.add('tool'));
+  bubbles.slice(0, 3).forEach(b => b.e.classList.add('tool'));
   if (old.length === bubbles.length) bubbles.forEach((b, i) => Object.assign(b, { x: old[i].x, y: old[i].y }));
   nav.replaceChildren(...bubbles.map(b => b.e));
 }
@@ -72,7 +73,7 @@ function run() {
 function stop() { clearTimeout(timer); holding?.e.classList.remove('hold'); holding = null; }
 function rest(b) {
   stop(); holding = b;
-  if (!b?.hold || !lively()) return;
+  if (!b?.hold || !lively() || !s.look.rest) return;
   timer = setTimeout(() => { b.e.classList.add('hold'); timer = setTimeout(() => { if (s.fanOpen && holding === b) { stop(); b.pick(); } }, HOLD); }, 250);
 }
 let from = null;

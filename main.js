@@ -1,22 +1,26 @@
 // Account Desk: one window, one isolated browser session per Claude account.
-const { app, BaseWindow, WebContentsView, Menu, ipcMain, session, shell, dialog, systemPreferences, screen } = require('electron');
+const { app, BaseWindow, WebContentsView, Menu, ipcMain, session, shell, dialog, systemPreferences, screen, clipboard, safeStorage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
-const { fanSpots, SERVICES, belongs, cleanIcon, isWeb, cleanAccount: clean, cleanBrief, mergeBrief, cleanLook, THEMES, findWho, label, reorder, grouped, cleanWidth, COLORS, PATTERNS, NARROW, SNAP } = require('./lib');
+const { cleanClips, tidyTitle, PANEL, hostOf, cleanSite, cleanLast, fanSpots, SERVICES, belongs, cleanIcon, isWeb, cleanAccount: clean, cleanBrief, mergeBrief, cleanLook, THEMES, findWho, label, reorder, grouped, cleanWidth, COLORS, PATTERNS, NARROW, SNAP } = require('./lib');
 
 // These can only be overridden when running from source, for tests.
 const fake = v => !app.isPackaged && process.env[v];
-const HOMES = { claude: fake('DESK_HOME') || SERVICES.claude.home, chatgpt: fake('DESK_HOME_CHATGPT') || SERVICES.chatgpt.home };
+const HOMES = { claude: fake('DESK_HOME') || SERVICES.claude.home, chatgpt: fake('DESK_HOME_CHATGPT') || SERVICES.chatgpt.home, gemini: fake('DESK_HOME_GEMINI') || SERVICES.gemini.home, other: fake('DESK_HOME_OTHER') || '' };
 const cleanAccount = a => clean(a, HOMES);
-const home = id => HOMES[acc(id)?.service || 'claude'];
+const homeOf = a => HOMES[a.service] || a.site;
+const home = id => homeOf(acc(id) || { service: 'claude' });
+const iconKey = a => a.service === 'other' ? hostOf(a.site) : a.service;
 const mine = (id, url) => belongs(url, acc(id)?.service, home(id)); // is this address the account's own service?
 const TOP = 40; // our own title bar
 const UI = pathToFileURL(path.join(__dirname, 'ui.html')).href;
 const FAN = pathToFileURL(path.join(__dirname, 'fan.html')).href;
+const FX = pathToFileURL(path.join(__dirname, 'fx.html')).href;
+const NOTE = pathToFileURL(path.join(__dirname, 'note.html')).href;
 const FILE = () => path.join(app.getPath('userData'), 'accounts.json');
 
-let win, ui, fan, fanOpen = false, state, update = '', dash = false, away = false;
+let win, ui, fan, fanOpen = false, fx, pop, state, update = '', page = '', away = false; // page: '' shows the account, 'dash' the dashboard, 'set' the settings
 const views = new Map(); // account id -> WebContentsView
 
 const first = () => ({ v: 2, accounts: [cleanAccount({ id: 'acc1' })], active: 'acc1', narrow: false, tuck: false, width: cleanWidth(), look: cleanLook(), icons: {} });
@@ -29,7 +33,7 @@ function load() {
     if (!s.v) accounts = accounts.filter(a => fs.existsSync(path.join(app.getPath('userData'), 'Partitions', a.id))).map(a => ({ ...a, name: '' }));
     if (!accounts.length && !s.v) return first();
     accounts = grouped(accounts);
-    return { v: 2, accounts, active: accounts.some(a => a.id === s.active) ? s.active : accounts[0]?.id || '', narrow: !!s.narrow, tuck: !!s.tuck && accounts.length > 0, width: cleanWidth(s.width), look: cleanLook(s.look), icons: Object.fromEntries(Object.keys(SERVICES).map(k => [k, cleanIcon(s.icons?.[k])])), bounds: s.bounds };
+    return { v: 2, accounts, active: accounts.some(a => a.id === s.active) ? s.active : accounts[0]?.id || '', narrow: !!s.narrow, tuck: !!s.tuck && accounts.length > 0, width: cleanWidth(s.width), look: cleanLook(s.look), icons: Object.fromEntries(Object.entries(s.icons || {}).filter(([k]) => /^[a-z0-9.-]{1,120}$/.test(k)).slice(0, 60).map(([k, v]) => [k, cleanIcon(v)])), bounds: s.bounds };
   } catch (e) {
     if (e.code !== 'ENOENT') try { fs.copyFileSync(FILE(), FILE() + '.damaged'); } catch {}
     return first();
@@ -79,7 +83,7 @@ function guard(wc, id) {
     for (const w of p.dictionarySuggestions || []) t.push({ label: w, click: () => wc.replaceMisspelling(w) });
     if (t.length) t.push({ type: 'separator' });
     if (p.isEditable) t.push({ role: 'cut' });
-    if (p.isEditable || p.selectionText) t.push({ role: 'copy' });
+    if (p.isEditable || p.selectionText) t.push({ label: 'Copy', click: () => { wc.copy(); copied(id); } });
     if (p.isEditable) t.push({ role: 'paste' });
     if (isWeb(p.linkURL)) t.push({ label: 'Copy link', click: () => require('electron').clipboard.writeText(p.linkURL) });
     if (t.length) Menu.buildFromTemplate(t).popup();
@@ -91,15 +95,15 @@ const calm = () => { try { return systemPreferences.getAnimationSettings().prefe
 const spots = () => { const [w, h] = win.getContentSize(); return fanSpots(state.accounts.map(a => a.service), w, h - TOP); };
 function push() {
   if (!ui || ui.webContents.isDestroyed()) return;
-  const now = { ...state, bounds: undefined, version: app.getVersion(), update, dash, away, calm: calm(), accounts: state.accounts.map((a, i) => ({ ...a, label: label(a, i) })), services: Object.fromEntries(Object.entries(SERVICES).map(([k, v]) => [k, { name: v.name, code: v.code, icon: state.icons[k] || '' }])), icons: undefined, colors: COLORS, patterns: PATTERNS, open: state.accounts.filter(a => views.has(a.id)).map(a => ({ id: a.id, loading: views.get(a.id).webContents.isLoading(), error: views.get(a.id).failed || '' })), fanOpen, fan: spots() };
+  const now = { ...state, bounds: undefined, version: app.getVersion(), update, dash: page === 'dash', set: page === 'set', away, calm: calm(), accounts: state.accounts.map((a, i) => ({ ...a, label: label(a, i), kind: a.service === 'other' ? hostOf(a.site) : SERVICES[a.service].name, icon: state.icons[iconKey(a)] || '' })), services: Object.fromEntries(Object.entries(SERVICES).map(([k, v]) => [k, { name: v.name, code: v.code, icon: state.icons[k] || '' }])), icons: undefined, colors: COLORS, patterns: PATTERNS, open: state.accounts.filter(a => views.has(a.id)).map(a => ({ id: a.id, loading: views.get(a.id).webContents.isLoading(), error: views.get(a.id).failed || '' })), fanOpen, fan: spots(), clips, clipsOpen, note: note && { ...note, text: note.text.trim().slice(0, 90) } };
   ui.webContents.send('state', now);
-  if (!fan.webContents.isDestroyed()) fan.webContents.send('state', now);
+  for (const v of [fan, pop]) if (!v.webContents.isDestroyed()) v.webContents.send('state', now);
 }
 // When you switch accounts, the new page glides in from the right.
 let shift = 0, glide = null;
 function slide() {
   clearInterval(glide); shift = 0;
-  if (!state.look.motion || calm()) return;
+  if (!state.look.motion || calm() || state.look.swoosh !== 'glide') return;
   const from = Date.now();
   shift = 80;
   glide = setInterval(() => {
@@ -109,24 +113,46 @@ function slide() {
     layout();
   }, 12);
 }
+// The particle swoosh: photograph the old page, lay the photo on top, show the new page behind it, then let the photo blow away.
+let keep = '', swooshes = 0, swooshTimer = null;
+function unswoosh() { swooshes++; clearTimeout(swooshTimer); keep = ''; if (fx && !fx.webContents.isDestroyed()) fx.setVisible(false); }
+async function swoosh(from, to) {
+  const turn = ++swooshes, old = views.get(from);
+  keep = from;
+  const shot = await Promise.race([old.webContents.capturePage().catch(() => null), new Promise(r => setTimeout(r, 250))]);
+  if (turn !== swooshes || !win || win.isDestroyed()) return;
+  if (!shot || shot.isEmpty() || !acc(to)) { unswoosh(); slide(); layout(); return; }
+  const b = old.getBounds(), img = shot.getSize().width > 1600 ? shot.resize({ width: 1600 }) : shot;
+  fx.setBounds(b); fx.setBorderRadius(THEMES[state.look.theme].radius);
+  win.contentView.addChildView(fx); fx.setVisible(true);
+  fx.webContents.send('swoosh', { img: 'data:image/jpeg;base64,' + img.toJPEG(75).toString('base64'), color: acc(to).color, how: state.look.swoosh });
+  swooshTimer = setTimeout(() => { unswoosh(); layout(); }, 2200); // never leave the picture hanging
+}
+function fxSays(what) {
+  if (what === 'ready') { keep = ''; layout(); if (!page) views.get(state.active)?.webContents.focus(); }
+  if (what === 'done') { unswoosh(); layout(); }
+}
 function layout() {
   if (!win || win.isDestroyed()) return;
-  const [w, h] = win.getContentSize(), side = state.tuck ? THEMES[state.look.theme].inset : state.narrow ? NARROW : Math.min(state.width, w - 320);
+  const [w, h] = win.getContentSize(), side = state.tuck ? THEMES[state.look.theme].inset : state.narrow ? NARROW : Math.min(state.width, w - 320 - (clipsOpen ? 120 : 0));
   const { inset, radius } = THEMES[state.look.theme];
-  const f = spots();
+  const right = clipsOpen ? Math.max(inset, PANEL) : inset, f = spots();
   fan.setBounds({ x: 0, y: TOP, width: f.width, height: f.height });
+  pop.setBounds({ x: Math.max(0, w - right - 392), y: TOP + 6, width: 380, height: 84 });
   ui.setBounds({ x: 0, y: 0, width: w, height: h });
   for (const [id, v] of views) {
-    v.setBounds({ x: side + (id === state.active ? shift : 0), y: TOP, width: Math.max(0, w - side - inset), height: Math.max(0, h - TOP - inset) });
+    v.setBounds({ x: side + (id === state.active ? shift : 0), y: TOP, width: Math.max(0, w - side - right), height: Math.max(0, h - TOP - inset) });
     v.setBorderRadius(radius);
-    v.setVisible(!dash && id === state.active && !v.failed);
+    v.setVisible(!page && (keep ? id === keep : id === state.active && !v.failed));
   }
 }
 function go(id, url) {
   if (!acc(id)) return;
   spring(false);
-  const moved = state.active !== id || dash;
-  state.active = id; dash = false;
+  const moved = state.active !== id || !!page;
+  const from = state.active, fly = moved && !page && from !== id && ['dust', 'pixels', 'fade'].includes(state.look.swoosh) && state.look.motion && !calm() && views.has(from) && !views.get(from).failed;
+  unswoosh();
+  state.active = id; page = '';
   let v = views.get(id);
   if (!v) {
     v = new WebContentsView({ webPreferences: prefs(id) });
@@ -134,18 +160,22 @@ function go(id, url) {
     win.contentView.addChildView(v);
     const wc = v.webContents;
     guard(wc, id);
+    // A copy can come from the keyboard or from a page's own copy button, so look right after either.
+    wc.on('before-input-event', (_e, i) => { if (i.type === 'keyDown' && (i.control || i.meta) && /^[cx]$/i.test(i.key)) copied(id); });
+    wc.on('input-event', (_e, i) => { if (i.type === 'mouseUp') copied(id); });
     wc.on('did-start-loading', push);
-    wc.on('did-stop-loading', () => { push(); identify(id); brief(id); });
-    wc.on('did-navigate-in-page', () => { identify(id); brief(id); });
+    wc.on('did-stop-loading', () => { push(); identify(id); brief(id); recent(id); });
+    wc.on('did-navigate-in-page', () => { identify(id); brief(id); recent(id); });
+    wc.on('page-title-updated', () => recent(id));
     wc.on('page-favicon-updated', (_e, urls) => icon(id, urls));
     wc.on('did-fail-load', (_e, code, desc, _u, main) => { if (main && code !== -3) { v.failed = desc || 'Page did not load'; layout(); push(); } });
     wc.on('render-process-gone', (_e, d) => { if (d.reason !== 'clean-exit') { v.failed = 'This page stopped working'; layout(); push(); } });
-    url ||= home(id);
+    url ||= (state.look.resume && acc(id).last?.url) || home(id);
   }
   if (url) { v.failed = ''; v.webContents.loadURL(url).catch(() => {}); }
-  if (moved) slide();
+  if (fly) { clearInterval(glide); shift = 0; swoosh(from, id); } else if (moved) slide();
   save(); layout(); push();
-  if (!v.failed) v.webContents.focus();
+  if (!v.failed && !keep) v.webContents.focus();
 }
 // After sign-in, ask the service (inside that account's own page) who is signed in, so the sidebar can name it.
 // These addresses are not a documented API: if they change, the account keeps a plain name that can be edited.
@@ -158,7 +188,7 @@ function identify(id) {
     let found = null;
     try {
       // Only the name and email leave the page. Anything else in the answer, such as a sign-in token, is dropped there.
-      const text = await wc.executeJavaScriptInIsolatedWorld(7, [{ code: `(async()=>{const pick=o=>o&&typeof o==='object'?{email:o.email_address||o.email,display_name:o.display_name,full_name:o.full_name,name:o.name}:null;for(const p of ${JSON.stringify(SERVICES[acc(id).service].who)}){try{const r=await fetch(p,{credentials:'include'});if(r.ok){const j=await r.json();for(const o of [j,j?.account,j?.user]){const w=pick(o);if(typeof w?.email==='string')return JSON.stringify(w)}}}catch{}}return ''})()` }]);
+      const text = await wc.executeJavaScriptInIsolatedWorld(7, [{ code: `(async()=>{const pick=o=>o&&typeof o==='object'?{email:o.email_address||o.email,display_name:o.display_name,full_name:o.full_name,name:o.name}:null;for(const p of ${JSON.stringify(SERVICES[acc(id).service].who)}){try{const r=await fetch(p,{credentials:'include'});if(r.ok){const j=await r.json();for(const o of [j,j?.account,j?.user]){const w=pick(o);if(typeof w?.email==='string')return JSON.stringify(w)}}}catch{}}const f=${JSON.stringify(SERVICES[acc(id).service].face || '')},l=f&&document.querySelector(f)?.getAttribute('aria-label'),e=l&&l.match(/[^\\s@()]+@[^\\s@()]+/);return e?JSON.stringify({email:e[0],name:l.slice(l.indexOf(':')+1,e.index).replace(/[\\s(]+$/,'').trim()}):''})()` }]);
       found = text && findWho(JSON.parse(text));
     } catch {}
     const a = acc(id);
@@ -176,10 +206,10 @@ function brief(id, wait = 3500) {
     const wc = views.get(id)?.webContents;
     if (!wc || wc.isDestroyed() || !mine(id, wc.getURL())) return;
     let links = [];
-    try { links = await wc.executeJavaScriptInIsolatedWorld(7, [{ code: `[...document.querySelectorAll('nav a[href],aside a[href]')].slice(0,300).map(a=>({url:a.href,title:(a.innerText||a.getAttribute('aria-label')||'').trim()}))` }]); } catch {}
+    try { links = await wc.executeJavaScriptInIsolatedWorld(7, [{ code: `[...document.querySelectorAll(${JSON.stringify(['nav a[href],aside a[href]', SERVICES[acc(id).service].menu].filter(Boolean).join(','))})].slice(0,300).map(a=>({url:a.href,title:(a.innerText||a.getAttribute('aria-label')||'').trim()}))` }]); } catch {}
     const a = acc(id);
     if (!a) return;
-    const next = mergeBrief(a.brief, cleanBrief({ at: Date.now(), items: links }, a.service, HOMES[a.service]));
+    const next = mergeBrief(a.brief, cleanBrief({ at: Date.now(), items: links }, a.service, homeOf(a)));
     if (next.at === a.brief.at) return;
     a.brief = next; save(); push();
   }, wait));
@@ -187,7 +217,7 @@ function brief(id, wait = 3500) {
 // Each account shows its service's own icon, the same one a browser tab shows. It is fetched from the site, not shipped with the app.
 async function icon(id, urls) {
   const a = acc(id), wc = views.get(id)?.webContents;
-  if (!a || state.icons[a.service] || !wc || !mine(id, wc.getURL())) return;
+  if (!a || state.icons[iconKey(a)] || !wc || !mine(id, wc.getURL())) return;
   for (const u of [...urls].sort((x, y) => /\.svg/.test(y) - /\.svg/.test(x))) {
     try {
       let data = u;
@@ -197,16 +227,85 @@ async function icon(id, urls) {
         data = `data:${(r.headers.get('content-type') || '').split(';')[0].trim()};base64,${Buffer.from(await r.arrayBuffer()).toString('base64')}`;
       }
       if (!cleanIcon(data)) continue;
-      state.icons[a.service] = data; save(); push(); return;
+      state.icons[iconKey(a)] = data; save(); push(); return;
     } catch {}
   }
 }
-function dashboard() {
-  spring(false);
-  dash = !dash; layout(); push();
-  if (dash) { for (const id of views.keys()) brief(id, 0); ui.webContents.focus(); } else if (state.active) go(state.active);
+// Remembers the chat you last had open in each account, so the sidebar can say what you were doing there.
+const lastTimers = new Map();
+function recent(id) {
+  clearTimeout(lastTimers.get(id));
+  lastTimers.set(id, setTimeout(() => {
+    const wc = views.get(id)?.webContents, a = acc(id);
+    if (!a || !wc || wc.isDestroyed() || wc.isLoading()) return;
+    const url = wc.getURL(), listed = a.brief.items.find(i => url.startsWith(i.url)), now = cleanLast({ url, title: listed?.title || wc.getTitle(), at: Date.now() }, a.service, homeOf(a));
+    // Right after moving to another chat the page can still carry the old title, so wait for the new one.
+    if (!now || (a.last && (now.url === a.last.url) === (now.title === a.last.title) && now.title === a.last.title) || (!listed && a.last && now.title === a.last.title)) return;
+    a.last = now; save(); push();
+  }, 1500));
 }
+// Clips. After you copy in an account, a small pop-up offers to keep it. Nothing is kept unless you say so (or choose that in Settings).
+// Kept clips are saved on this computer, encrypted by Windows for your user. Without that, they last until the app closes.
+let clips = [], clipsOpen = false, note = null, noteTimer = null, seen = '';
+const CLIPFILE = () => path.join(app.getPath('userData'), 'clips.bin');
+function loadClips() { try { clips = cleanClips(JSON.parse(safeStorage.decryptString(fs.readFileSync(CLIPFILE())))); } catch { clips = []; } }
+function saveClips() {
+  try {
+    if (!safeStorage.isEncryptionAvailable()) return;
+    if (!clips.length) return fs.rmSync(CLIPFILE(), { force: true });
+    fs.writeFileSync(CLIPFILE() + '.tmp', safeStorage.encryptString(JSON.stringify(clips))); fs.renameSync(CLIPFILE() + '.tmp', CLIPFILE());
+  } catch (e) { console.error('Clips were not saved:', e.message); }
+}
+// Reading and writing the clipboard takes a moment in this Electron, so both are waited for.
+const readClip = async () => { try { return String(await clipboard.readText() || ''); } catch { return ''; } };
+const writeClip = async t => { seen = t; await clipboard.writeText(t); };
+function copied(id) {
+  if (state.look.clips === 'off') return;
+  for (const ms of [120, 600]) setTimeout(async () => {
+    const text = await readClip();
+    if (text === seen || !win || win.isDestroyed() || !acc(id)) return;
+    seen = text;
+    if (text.trim()) offer(text, id);
+  }, ms);
+}
+function clipOf(text, id) {
+  const a = acc(id), wc = views.get(id)?.webContents, url = wc && !wc.isDestroyed() && mine(id, wc.getURL()) ? wc.getURL() : '';
+  return { id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), text, at: Date.now(), account: id, label: a ? nameOf(id) : '', kind: a ? a.service === 'other' ? hostOf(a.site) : SERVICES[a.service].name : '', color: a?.color, title: a?.last && url.startsWith(a.last.url) ? a.last.title : tidyTitle(url && wc.getTitle()), url };
+}
+function addClip(c) { clips = cleanClips([c, ...clips.filter(x => x.text !== c.text)]); saveClips(); }
+function offer(text, id) {
+  const c = clipOf(text, id), auto = state.look.clips === 'auto';
+  if (auto) addClip(c);
+  note = { ...c, kept: auto };
+  win.contentView.addChildView(pop); pop.setVisible(true); push();
+  clearTimeout(noteTimer); noteTimer = setTimeout(dismiss, auto ? 2500 : 7000);
+}
+function dismiss() { clearTimeout(noteTimer); note = null; if (pop && !pop.webContents.isDestroyed()) pop.setVisible(false); push(); }
+function keepNote() { if (!note) return; const { kept, ...c } = note; if (!kept) addClip(c); note = { ...note, kept: true }; push(); clearTimeout(noteTimer); noteTimer = setTimeout(dismiss, 1400); }
+function shelf() { unswoosh(); clipsOpen = !clipsOpen; layout(); push(); }
+// Puts the chosen clips where you were typing in the open account. It never presses send.
+async function pasteClips(ids) {
+  const text = clips.filter(c => Array.isArray(ids) && ids.includes(c.id)).sort((x, y) => ids.indexOf(x.id) - ids.indexOf(y.id)).map(c => c.text).join('\n\n');
+  if (!text) return 'Choose a clip first.';
+  if (page) go(state.active);
+  await writeClip(text);
+  const v = views.get(state.active);
+  if (!v || v.failed) return 'Copied. Open an account, then press Ctrl+V.';
+  v.webContents.focus();
+  const ready = await v.webContents.executeJavaScriptInIsolatedWorld(7, [{ code: `(()=>{const ok=e=>e&&(e.isContentEditable||e.tagName==='TEXTAREA'||(e.tagName==='INPUT'&&/^(text|search)$/.test(e.type)));if(ok(document.activeElement))return true;const f=[...document.querySelectorAll('[contenteditable=true],textarea')].filter(e=>e.offsetParent&&e.getBoundingClientRect().height>10).pop();if(!f)return false;f.focus();return true})()` }]).catch(() => false);
+  if (!ready) return 'Copied. Click where you want it, then press Ctrl+V.';
+  v.webContents.paste(); return '';
+}
+function turn(to) {
+  unswoosh(); if (note) dismiss();
+  spring(false);
+  page = page === to ? '' : to; layout(); push();
+  if (page === 'dash') for (const id of views.keys()) brief(id, 0);
+  if (page) ui.webContents.focus(); else if (state.active) go(state.active);
+}
+const dashboard = () => turn('dash'), settings = () => turn('set');
 function sleep(id) {
+  if (keep === id) unswoosh();
   const v = views.get(id);
   if (!v) return;
   views.delete(id);
@@ -214,11 +313,11 @@ function sleep(id) {
   v.webContents.close();
 }
 function reload() { const v = views.get(state.active); if (!v) return go(state.active); const u = v.webContents.getURL(); v.failed ? go(state.active, isWeb(u) ? u : home(state.active)) : v.webContents.reload(); }
-function toggle() { if (state.tuck) return tuck(); state.narrow = !state.narrow; save(); layout(); push(); }
+function toggle() { unswoosh(); if (state.tuck) return tuck(); state.narrow = !state.narrow; save(); layout(); push(); }
 
 // Tucked away: the sidebar is gone and the accounts are a small pile in the title bar.
 // Point at the pile and they spring out over the page, in a see-through view of their own (fan.html).
-function tuck() { spring(false); state.tuck = !state.tuck && state.accounts.length > 0; save(); layout(); push(); }
+function tuck() { spring(false); unswoosh(); state.tuck = !state.tuck && state.accounts.length > 0; save(); layout(); push(); }
 let watch = null, hiding = null;
 function spring(open, focus) {
   if (!open === !fanOpen || (open && !state.tuck)) return;
@@ -239,12 +338,20 @@ function spring(open, focus) {
 
 function handle(name, fn) {
   // Only the app's own sidebar and bubbles may call these, never a web page.
-  ipcMain.handle(name, (e, ...a) => { if (!(e.sender === ui.webContents && e.senderFrame?.url === UI) && !(e.sender === fan.webContents && e.senderFrame?.url === FAN)) throw new Error('Not allowed'); return fn(...a); });
+  ipcMain.handle(name, (e, ...a) => { if (!(e.sender === ui.webContents && e.senderFrame?.url === UI) && !(e.sender === fan.webContents && e.senderFrame?.url === FAN) && !(e.sender === fx.webContents && e.senderFrame?.url === FX && name === 'fx') && !(e.sender === pop.webContents && e.senderFrame?.url === NOTE && ['ready', 'keep', 'dismiss'].includes(name))) throw new Error('Not allowed'); return fn(...a); });
 }
 handle('ready', () => push());
 handle('go', id => go(String(id)));
 handle('home', id => go(String(id), home(String(id))));
 handle('dashboard', dashboard);
+handle('settings', settings);
+handle('fx', fxSays);
+handle('clips', shelf); handle('keep', keepNote); handle('dismiss', dismiss); handle('pasteClips', pasteClips);
+handle('copyClip', async id => { const c = clips.find(c => c.id === id); if (c) await writeClip(c.text); });
+handle('dropClip', id => { clips = id === 'all' ? [] : clips.filter(c => c.id !== id); saveClips(); push(); });
+handle('addClip', async text => { text = String(text ?? '') || await readClip(); if (!text.trim()) return 'There is no text to add. Copy something first.'; addClip(clipOf(text, state.active)); push(); return ''; });
+handle('side', how => { spring(false); unswoosh(); state.tuck = how === 'tuck' && state.accounts.length > 0; if (how !== 'tuck') state.narrow = how === 'icons'; save(); layout(); push(); });
+handle('check', () => check());
 handle('open', (id, url) => { if (mine(String(id), String(url))) go(String(id), String(url)); });
 handle('reload', reload);
 handle('toggle', toggle);
@@ -264,7 +371,7 @@ handle('link', u => {
   u = String(u).trim();
   const s = SERVICES[acc(state.active)?.service];
   if (!s) return 'Add an account first.';
-  if (!mine(state.active, u)) return `That is not a ${s.host} link, and this is a ${s.name} account.`;
+  if (!mine(state.active, u)) return acc(state.active).service === 'other' ? `That link does not belong to ${hostOf(acc(state.active).site)}.` : `That is not a ${s.host} link, and this is a ${s.name} account.`;
   go(state.active, u); return '';
 });
 handle('save', a => {
@@ -273,15 +380,16 @@ handle('save', a => {
   Object.assign(old, cleanAccount({ ...old, name: a.name, note: a.note, color: a.color, pattern: a.pattern, badge: a.badge, photo: a.photo }));
   save(); push(); return '';
 });
-handle('add', service => {
-  if (!Object.hasOwn(SERVICES, service)) return;
-  const used = state.accounts.map(a => a.color), c = cleanAccount({ service, id: 'acc' + Date.now().toString(36), color: COLORS.find(x => !used.includes(x)) || COLORS[state.accounts.length % COLORS.length] });
-  state.accounts = grouped([...state.accounts, c]); go(c.id);
+handle('add', (service, site) => {
+  if (!Object.hasOwn(SERVICES, service)) return 'Choose a service.';
+  if (service === 'other' && !cleanSite(site)) return 'Type a website address, like notion.so.';
+  const used = state.accounts.map(a => a.color), c = cleanAccount({ service, site, id: 'acc' + Date.now().toString(36), color: COLORS.find(x => !used.includes(x)) || COLORS[state.accounts.length % COLORS.length] });
+  state.accounts = grouped([...state.accounts, c]); go(c.id); return '';
 });
 handle('remove', async id => {
   const a = acc(String(id));
   if (!a) return false;
-  const r = await dialog.showMessageBox(win, { type: 'warning', buttons: ['Cancel', 'Remove account'], defaultId: 0, cancelId: 0, message: `Remove ${nameOf(a.id)} from this app?`, detail: 'This signs it out here and deletes its note. Your chats stay safe in your Claude account.' });
+  const r = await dialog.showMessageBox(win, { type: 'warning', buttons: ['Cancel', 'Remove account'], defaultId: 0, cancelId: 0, message: `Remove ${nameOf(a.id)} from this app?`, detail: 'This signs it out here and deletes its note. Nothing is deleted from the account itself.' });
   if (r.response !== 1) return false;
   sleep(a.id);
   await sessionFor(a.id).clearStorageData();
@@ -294,13 +402,13 @@ handle('remove', async id => {
 
 // Updates: look on GitHub at the start and every 4 hours, download quietly, then offer a restart.
 // If the restart is ignored, the update installs when the app is closed. Offline or no release: nothing happens.
-let restart = () => {};
+let restart = () => {}, check = async () => 'Updates only work in the installed app.';
 function watchUpdates() {
   if (!app.isPackaged || process.platform !== 'win32') return;
   const { autoUpdater } = require('electron-updater');
   autoUpdater.on('update-downloaded', info => { update = String(info.version); push(); });
   autoUpdater.on('error', e => console.error('Update check failed:', e.message));
-  const check = () => autoUpdater.checkForUpdates().catch(() => {});
+  check = () => autoUpdater.checkForUpdates().then(r => update ? `Version ${update} is ready. Restart to use it.` : r?.isUpdateAvailable ? `Version ${r.updateInfo.version} is downloading. You will see a button when it is ready.` : 'You have the newest version.', () => 'Could not check. Are you online?');
   restart = () => { if (update) autoUpdater.quitAndInstall(true, true); };
   check();
   setInterval(check, 4 * 60 * 60 * 1000);
@@ -315,6 +423,8 @@ function menu() {
       ...Array.from({ length: 9 }, (_, i) => ({ label: `Account ${i + 1}`, accelerator: `CmdOrCtrl+${i + 1}`, click: () => state.accounts[i] && go(state.accounts[i].id) })),
       { type: 'separator' },
       { label: 'Dashboard', accelerator: 'CmdOrCtrl+0', click: dashboard },
+      { label: 'Clips', accelerator: 'CmdOrCtrl+Shift+K', click: shelf },
+      { label: 'Settings', accelerator: 'CmdOrCtrl+,', click: settings },
       { label: 'Tuck accounts away', accelerator: 'CmdOrCtrl+Shift+T', click: tuck },
       { label: 'Show tucked accounts', accelerator: 'CmdOrCtrl+Shift+A', click: () => spring(!fanOpen, true) },
       { label: 'Narrow sidebar', accelerator: 'CmdOrCtrl+Shift+S', click: toggle },
@@ -339,18 +449,20 @@ function create() {
   ui = new WebContentsView({ webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false } });
   win.contentView.addChildView(ui);
   fan = new WebContentsView({ webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, transparent: true } });
-  fan.setBackgroundColor('#00000000'); fan.setVisible(false);
-  win.contentView.addChildView(fan);
-  for (const [v, url] of [[ui, UI], [fan, FAN]]) {
+  fx = new WebContentsView({ webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, transparent: true } });
+  pop = new WebContentsView({ webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, transparent: true } });
+  readClip().then(t => { seen = t; });
+  for (const v of [fan, fx, pop]) { v.setBackgroundColor('#00000000'); v.setVisible(false); win.contentView.addChildView(v); }
+  for (const [v, url] of [[ui, UI], [fan, FAN], [fx, FX], [pop, NOTE]]) {
     v.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     v.webContents.on('will-navigate', e => e.preventDefault());
     v.webContents.loadURL(url);
   }
-  win.on('resize', layout);
+  win.on('resize', () => { unswoosh(); layout(); });
   win.on('blur', () => { away = true; spring(false); push(); });
-  win.on('focus', () => { away = false; push(); });
+  win.on('focus', () => { away = false; readClip().then(t => { seen = t; }); push(); });
   win.on('close', () => { if (!win.isMaximized() && !win.isMinimized()) state.bounds = win.getBounds(); save(); });
-  win.on('closed', () => { clearInterval(glide); clearInterval(watch); clearTimeout(hiding); fan.webContents.close(); for (const v of views.values()) v.webContents.close(); views.clear(); ui.webContents.close(); win = null; });
+  win.on('closed', () => { clearInterval(glide); clearInterval(watch); clearTimeout(hiding); clearTimeout(swooshTimer); fan.webContents.close(); fx.webContents.close(); clearTimeout(noteTimer); pop.webContents.close(); for (const v of views.values()) v.webContents.close(); views.clear(); ui.webContents.close(); win = null; });
   layout();
   if (state.active) go(state.active);
 }
@@ -358,6 +470,6 @@ function create() {
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
-  app.whenReady().then(() => { state = load(); menu(); create(); watchUpdates(); app.on('activate', () => { if (!win) create(); }); });
+  app.whenReady().then(() => { state = load(); loadClips(); menu(); create(); watchUpdates(); app.on('activate', () => { if (!win) create(); }); });
   app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
 }
