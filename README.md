@@ -16,7 +16,7 @@ npm start
 
 ## Install it on Windows
 
-Download `Account-Desk-Setup.exe` from the [latest release](https://github.com/cyrusemma/account-desk/releases/latest) and open it. It installs for your Windows user only, adds a desktop shortcut and starts the app.
+Download `Account-Desk-Setup.exe` from the [latest release](https://github.com/cyrusemma/Account-desk/releases/latest) and open it. It installs for your Windows user only, adds a desktop shortcut and starts the app.
 
 Your accounts are kept in `%APPDATA%\Account Desk`, apart from the app itself, so installing a new version does not sign you out.
 

@@ -40,7 +40,7 @@
     "publish": {
       "provider": "github",
       "owner": "cyrusemma",
-      "repo": "account-desk",
+      "repo": "Account-desk",
       "releaseType": "release"
     }
   },

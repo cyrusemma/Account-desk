@@ -3,6 +3,8 @@ name: Release
 on:
   push:
     branches: [main]
+  # Run by hand to repeat only the update test for the current version.
+  workflow_dispatch:
 permissions:
   contents: write
 concurrency:
@@ -12,6 +14,8 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       tag: ${{ steps.v.outputs.tag }}
+      current: ${{ steps.v.outputs.current }}
+      private: ${{ steps.v.outputs.private }}
     steps:
       - uses: actions/checkout@v4
       - id: v
@@ -19,6 +23,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="v$(node -p "require('./package.json').version")"
+          echo "current=$tag" >>"$GITHUB_OUTPUT"
+          echo "private=$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)" >>"$GITHUB_OUTPUT"
           released=$(gh release list --limit 200 --json tagName --jq '.[].tagName')
           if grep -qxF "$tag" <<<"$released"; then echo "$tag is already released"; else echo "tag=$tag" >>"$GITHUB_OUTPUT"; fi
   windows:
@@ -65,7 +71,7 @@ jobs:
   update:
     needs: [check, windows]
     # The app can only see public releases, so there is nothing to test while the repository is private.
-    if: ${{ !github.event.repository.private }}
+    if: ${{ !cancelled() && needs.check.outputs.private == 'false' && (needs.windows.result == 'success' || github.event_name == 'workflow_dispatch') }}
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
@@ -73,7 +79,7 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ needs.check.outputs.tag }}
+          TAG: ${{ needs.check.outputs.current }}
           GH_REPO: ${{ github.repository }}
         run: |
           $old = gh release list --limit 20 --json tagName --jq '.[].tagName' | Where-Object { $_ -ne $env:TAG } | Select-Object -First 1
