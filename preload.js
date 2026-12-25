@@ -1,7 +1,5 @@
-// The bridge: the sidebar page can only do what is listed here.
 const { contextBridge, ipcRenderer } = require('electron');
-contextBridge.exposeInMainWorld('desk', {
-  ready: () => ipcRenderer.invoke('ready'),
-  go: id => ipcRenderer.invoke('go', id),
-  onState: f => ipcRenderer.on('state', (_event, state) => f(state)),
-});
+const api = {};
+for (const n of ['ready', 'go', 'home', 'reload', 'toggle', 'sleep', 'link', 'save', 'add', 'remove']) api[n] = (...a) => ipcRenderer.invoke(n, ...a);
+api.onState = f => ipcRenderer.on('state', (_e, s) => f(s));
+contextBridge.exposeInMainWorld('desk', api);
