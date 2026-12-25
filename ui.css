@@ -34,10 +34,31 @@ h1 { font-size: 25px; line-height: 1.1; font-weight: 800; letter-spacing: -.02em
 #add, #upd { flex: none; font-weight: 650; min-height: 46px; margin-top: 10px }
 #add { background: var(--ink); color: var(--on); margin-bottom: 10px }
 #upd { background: var(--field); border: 2px solid var(--line) }
-.bar { display: flex; flex-wrap: wrap; gap: 4px; border-top: 2px solid var(--line); padding-top: 10px }
-.bar button, form button { min-height: 36px; padding: 4px 10px; font-weight: 650 }
-.bar button:hover { background: var(--hover) }
-#ver { font-size: 13px; margin: 6px 10px 0 }
+.bar { flex: none; border-top: 2px solid var(--line); padding-top: 8px }
+.acts { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; margin-bottom: 8px }
+.acts button { display: grid; justify-items: center; gap: 2px; padding: 7px 0 5px; font-size: 12.500px; font-weight: 600 }
+.bar button:hover { background: var(--hover) } .bar button:disabled { opacity: .45; cursor: default }
+.foot { display: flex; gap: 8px } #lk { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; font-weight: 650; border: 2px solid var(--line) }
+.seg { display: inline-flex; flex: none; border: 2px solid var(--line); border-radius: var(--r); overflow: hidden } .seg button { border-radius: 0; min-width: 34px; min-height: 36px; padding: 0 7px; display: grid; place-items: center; font-weight: 600 }
+.seg button:not([aria-pressed=true]):hover { background: var(--hover) } .bar .seg [aria-pressed=true], .seg [aria-pressed=true], #lk[aria-pressed=true] { background: var(--ink); color: var(--on) } .seg button:focus-visible { outline-offset: -4px }
+#help { position: absolute; left: 10px; right: 10px; z-index: 5; margin: 0; padding: 9px 12px; border-radius: 10px; background: var(--tip, #141210); color: var(--tipon, #fff); font-size: 13.500px; line-height: 1.35; box-shadow: 0 6px 18px #14121040; pointer-events: none }
+
+/* Settings */
+#set { flex: 1; overflow-y: auto; background: var(--sheet, #fffdf8); color: var(--sink, var(--ink)); container-type: inline-size } #set .in { max-width: 780px; margin: 0 auto; padding: 26px 30px 50px }
+#set header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px } #set h1 { margin: 0; font-size: 30px } #set h2 { font-size: 19px; margin: 0 0 12px }
+#set .in > section { padding: 22px 0; border-top: 1px solid var(--rule, #14121026) } #set header + section { border-top: 0 }
+#set small { display: block; font-size: 14px; font-weight: 400; opacity: .82 } #set button { font-weight: 650 }
+#setx, #ck, #al button { min-height: 38px; padding: 4px 16px; border: 2px solid var(--line) } #setx { background: var(--ink); color: var(--on) }
+#set .row, #set .tick { display: flex; align-items: center; gap: 14px; min-height: 56px; margin: 0; padding: 7px 0; font-weight: 400 } #set .row > span, #set .tick > span { flex: 1 }
+#set .tick { cursor: pointer } #set .tick input { appearance: none; flex: none; width: 46px; height: 26px; margin: 0; padding: 0; border: 2px solid var(--line); border-radius: 13px; background: var(--field); position: relative; cursor: pointer }
+#set .tick input::after { content: ""; position: absolute; left: 3px; top: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--ink); transition: transform .18s, background-color .18s } #set .tick input:checked { background: var(--onfill, var(--ink)) } #set .tick input:checked::after { transform: translateX(20px); background: var(--on) }
+input[type=color] { flex: none; width: 46px; height: 34px; margin: 0; padding: 3px; cursor: pointer } .own { display: flex; align-items: center; justify-content: space-between; margin-top: -4px }
+#set #th { grid-template-columns: repeat(4, 1fr); margin-bottom: 8px } #set .three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 8px }
+.three button { display: flex; flex-direction: column; justify-content: flex-start; padding: 0 12px 10px; text-align: left; border: 2px solid var(--line); background: var(--field); color: var(--ink) } .three button[aria-pressed=true] { outline: 3px solid var(--ink); outline-offset: 2px }
+.three i { display: block; flex: none; height: 58px; margin: 12px 0 9px; border: 2px solid; border-radius: 6px; opacity: .9 } .pw { background: linear-gradient(90deg, currentColor 34%, #0000 0) } .pi { background: linear-gradient(90deg, currentColor 12%, #0000 0) } .pt { background: radial-gradient(circle at 0 0, currentColor 16px, #0000 17px) }
+#al { list-style: none; margin: 0 0 8px; padding: 0 } #al li { display: flex; align-items: center; gap: 12px; padding: 8px 0 } #al .t span { opacity: .82 } #al .t span, #al .t b { white-space: normal; overflow-wrap: anywhere }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: 9px 22px; margin: 0 } dt { font-weight: 650 } dd { margin: 0 } .fine { font-size: 14px; opacity: .82; margin: 12px 0 0 }
+@container (max-width: 640px) { #set #th { grid-template-columns: repeat(2, 1fr) } #set .row { flex-wrap: wrap } #set .in { padding-inline: 18px } }
 
 form { flex: 1; overflow-y: auto; padding: 0 6px } form h1 { margin: 0 0 14px }
 label { display: block; font-weight: 650; margin-bottom: 12px }
@@ -74,7 +95,7 @@ input, textarea { display: block; width: 100%; margin-top: 4px; padding: 9px; bo
 .narrow #list button { justify-content: center; padding: 6px } .narrow #dbtn { justify-content: center; padding: 6px }
 .narrow #add, .narrow #upd, .narrow .bar { margin-inline: 4px } .narrow #upd { font-size: 12px; padding: 2px }
 .narrow #add { font-size: 0 } .narrow #add::before { content: "+"; font-size: 24px }
-.narrow .bar button { width: 100%; padding: 4px 0; font-size: 13px }
+.narrow .foot, .narrow .bar .seg { flex-direction: column } .narrow #lk { min-height: 42px; flex: none }
 
 /* Each account's own background */
 [data-p=dots] { background-image: radial-gradient(#14121026 22%, #0000 24%); background-size: 18px 18px }
@@ -82,7 +103,8 @@ input, textarea { display: block; width: 100%; margin-top: 4px; padding: 9px; bo
 [data-p=grid] { background-image: linear-gradient(#1412101f 1px, #0000 1px), linear-gradient(90deg, #1412101f 1px, #0000 1px); background-size: 20px 20px }
 [data-p=waves] { background-image: radial-gradient(circle at 50% 100%, #0000 30%, #1412101c 31% 42%, #0000 43%); background-size: 32px 18px }
 [data-p=rays] { background-image: repeating-conic-gradient(from 0deg at 0 0, #14121017 0 5deg, #0000 5deg 10deg) }
-#sky[data-p=photo] { background: linear-gradient(color-mix(in srgb, var(--c) 82%, #0000) 0 0), var(--photo) center/cover }
+#pat { position: absolute; inset: 0 }
+#pat[data-p=photo] { background: linear-gradient(color-mix(in srgb, var(--c) 82%, #0000) 0 0), var(--photo) center/cover }
 
 /* Service marks: the small logo on each account's badge */
 .i { position: relative } .m { position: absolute; right: -7px; bottom: -6px; width: 19px; height: 19px; padding: 2px; border-radius: 6px; background: #fff; border: 1.5px solid #141210; object-fit: contain }

@@ -18,7 +18,7 @@ const UI = pathToFileURL(path.join(__dirname, 'ui.html')).href;
 const FAN = pathToFileURL(path.join(__dirname, 'fan.html')).href;
 const FILE = () => path.join(app.getPath('userData'), 'accounts.json');
 
-let win, ui, fan, fanOpen = false, state, update = '', dash = false, away = false;
+let win, ui, fan, fanOpen = false, state, update = '', page = '', away = false; // page: '' shows the account, 'dash' the dashboard, 'set' the settings
 const views = new Map(); // account id -> WebContentsView
 
 const first = () => ({ v: 2, accounts: [cleanAccount({ id: 'acc1' })], active: 'acc1', narrow: false, tuck: false, width: cleanWidth(), look: cleanLook(), icons: {} });
@@ -93,7 +93,7 @@ const calm = () => { try { return systemPreferences.getAnimationSettings().prefe
 const spots = () => { const [w, h] = win.getContentSize(); return fanSpots(state.accounts.map(a => a.service), w, h - TOP); };
 function push() {
   if (!ui || ui.webContents.isDestroyed()) return;
-  const now = { ...state, bounds: undefined, version: app.getVersion(), update, dash, away, calm: calm(), accounts: state.accounts.map((a, i) => ({ ...a, label: label(a, i), kind: a.service === 'other' ? hostOf(a.site) : SERVICES[a.service].name, icon: state.icons[iconKey(a)] || '' })), services: Object.fromEntries(Object.entries(SERVICES).map(([k, v]) => [k, { name: v.name, code: v.code, icon: state.icons[k] || '' }])), icons: undefined, colors: COLORS, patterns: PATTERNS, open: state.accounts.filter(a => views.has(a.id)).map(a => ({ id: a.id, loading: views.get(a.id).webContents.isLoading(), error: views.get(a.id).failed || '' })), fanOpen, fan: spots() };
+  const now = { ...state, bounds: undefined, version: app.getVersion(), update, dash: page === 'dash', set: page === 'set', away, calm: calm(), accounts: state.accounts.map((a, i) => ({ ...a, label: label(a, i), kind: a.service === 'other' ? hostOf(a.site) : SERVICES[a.service].name, icon: state.icons[iconKey(a)] || '' })), services: Object.fromEntries(Object.entries(SERVICES).map(([k, v]) => [k, { name: v.name, code: v.code, icon: state.icons[k] || '' }])), icons: undefined, colors: COLORS, patterns: PATTERNS, open: state.accounts.filter(a => views.has(a.id)).map(a => ({ id: a.id, loading: views.get(a.id).webContents.isLoading(), error: views.get(a.id).failed || '' })), fanOpen, fan: spots() };
   ui.webContents.send('state', now);
   if (!fan.webContents.isDestroyed()) fan.webContents.send('state', now);
 }
@@ -121,14 +121,14 @@ function layout() {
   for (const [id, v] of views) {
     v.setBounds({ x: side + (id === state.active ? shift : 0), y: TOP, width: Math.max(0, w - side - inset), height: Math.max(0, h - TOP - inset) });
     v.setBorderRadius(radius);
-    v.setVisible(!dash && id === state.active && !v.failed);
+    v.setVisible(!page && id === state.active && !v.failed);
   }
 }
 function go(id, url) {
   if (!acc(id)) return;
   spring(false);
-  const moved = state.active !== id || dash;
-  state.active = id; dash = false;
+  const moved = state.active !== id || !!page;
+  state.active = id; page = '';
   let v = views.get(id);
   if (!v) {
     v = new WebContentsView({ webPreferences: prefs(id) });
@@ -143,7 +143,7 @@ function go(id, url) {
     wc.on('page-favicon-updated', (_e, urls) => icon(id, urls));
     wc.on('did-fail-load', (_e, code, desc, _u, main) => { if (main && code !== -3) { v.failed = desc || 'Page did not load'; layout(); push(); } });
     wc.on('render-process-gone', (_e, d) => { if (d.reason !== 'clean-exit') { v.failed = 'This page stopped working'; layout(); push(); } });
-    url ||= home(id);
+    url ||= (state.look.resume && acc(id).last?.url) || home(id);
   }
   if (url) { v.failed = ''; v.webContents.loadURL(url).catch(() => {}); }
   if (moved) slide();
@@ -217,11 +217,13 @@ function recent(id) {
     a.last = now; save(); push();
   }, 1500));
 }
-function dashboard() {
+function turn(to) {
   spring(false);
-  dash = !dash; layout(); push();
-  if (dash) { for (const id of views.keys()) brief(id, 0); ui.webContents.focus(); } else if (state.active) go(state.active);
+  page = page === to ? '' : to; layout(); push();
+  if (page === 'dash') for (const id of views.keys()) brief(id, 0);
+  if (page) ui.webContents.focus(); else if (state.active) go(state.active);
 }
+const dashboard = () => turn('dash'), settings = () => turn('set');
 function sleep(id) {
   const v = views.get(id);
   if (!v) return;
@@ -261,6 +263,9 @@ handle('ready', () => push());
 handle('go', id => go(String(id)));
 handle('home', id => go(String(id), home(String(id))));
 handle('dashboard', dashboard);
+handle('settings', settings);
+handle('side', how => { spring(false); state.tuck = how === 'tuck' && state.accounts.length > 0; if (how !== 'tuck') state.narrow = how === 'icons'; save(); layout(); push(); });
+handle('check', () => check());
 handle('open', (id, url) => { if (mine(String(id), String(url))) go(String(id), String(url)); });
 handle('reload', reload);
 handle('toggle', toggle);
@@ -311,13 +316,13 @@ handle('remove', async id => {
 
 // Updates: look on GitHub at the start and every 4 hours, download quietly, then offer a restart.
 // If the restart is ignored, the update installs when the app is closed. Offline or no release: nothing happens.
-let restart = () => {};
+let restart = () => {}, check = async () => 'Updates only work in the installed app.';
 function watchUpdates() {
   if (!app.isPackaged || process.platform !== 'win32') return;
   const { autoUpdater } = require('electron-updater');
   autoUpdater.on('update-downloaded', info => { update = String(info.version); push(); });
   autoUpdater.on('error', e => console.error('Update check failed:', e.message));
-  const check = () => autoUpdater.checkForUpdates().catch(() => {});
+  check = () => autoUpdater.checkForUpdates().then(r => update ? `Version ${update} is ready. Restart to use it.` : r?.isUpdateAvailable ? `Version ${r.updateInfo.version} is downloading. You will see a button when it is ready.` : 'You have the newest version.', () => 'Could not check. Are you online?');
   restart = () => { if (update) autoUpdater.quitAndInstall(true, true); };
   check();
   setInterval(check, 4 * 60 * 60 * 1000);
@@ -332,6 +337,7 @@ function menu() {
       ...Array.from({ length: 9 }, (_, i) => ({ label: `Account ${i + 1}`, accelerator: `CmdOrCtrl+${i + 1}`, click: () => state.accounts[i] && go(state.accounts[i].id) })),
       { type: 'separator' },
       { label: 'Dashboard', accelerator: 'CmdOrCtrl+0', click: dashboard },
+      { label: 'Settings', accelerator: 'CmdOrCtrl+,', click: settings },
       { label: 'Tuck accounts away', accelerator: 'CmdOrCtrl+Shift+T', click: tuck },
       { label: 'Show tucked accounts', accelerator: 'CmdOrCtrl+Shift+A', click: () => spring(!fanOpen, true) },
       { label: 'Narrow sidebar', accelerator: 'CmdOrCtrl+Shift+S', click: toggle },

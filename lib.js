@@ -7,7 +7,16 @@ const THEMES = {
   night: { inset: 8, radius: 12, symbol: '#f4f1ea' },
   retro: { inset: 4, radius: 0, symbol: '#141210' },
 };
-const cleanLook = l => ({ theme: Object.hasOwn(THEMES, l?.theme) ? l.theme : 'bold', motion: l?.motion !== false, buddy: l?.buddy !== false });
+// Black text sits on every account colour, so a very dark choice is lightened until that text is easy to read.
+function readable(c) {
+  if (!/^#[0-9a-f]{6}$/i.test(c || '')) return '';
+  let v = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
+  const light = () => v.map(x => (x /= 255) <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4).reduce((t, x, i) => t + x * [.2126, .7152, .0722][i], 0);
+  while (light() < .24) v = v.map(x => Math.min(255, Math.round(x + (255 - x) * .06 + 1)));
+  return '#' + v.map(x => x.toString(16).padStart(2, '0')).join('');
+}
+const SWITCH = ['particles', 'glide', 'none'];
+const cleanLook = l => ({ tint: readable(l?.tint), swoosh: SWITCH.includes(l?.swoosh) ? l.swoosh : 'particles', rest: l?.rest !== false, resume: l?.resume === true, hints: l?.hints !== false, theme: Object.hasOwn(THEMES, l?.theme) ? l.theme : 'bold', motion: l?.motion !== false, buddy: l?.buddy !== false });
 const parse = u => { try { return new URL(u); } catch { return null; } };
 const isWeb = u => parse(u)?.protocol === 'https:';
 // Everything the app knows about a service lives here. To add another one, add a block.
@@ -82,7 +91,7 @@ function cleanAccount(a, homes) {
   const site = service === 'other' ? cleanSite(a.site) : '', home = homes?.[service] || site;
   if (service === 'other' && !site) return null;
   // name is what the user typed; while it is empty the sidebar shows the signed-in name or email.
-  return { id, service, site, last: cleanLast(a.last, service, home), name: String(a.name || '').trim().slice(0, 60), who: String(a.who || '').slice(0, 80), email: String(a.email || '').slice(0, 200), color: COLORS.includes(a.color) ? a.color : COLORS[0], note: String(a.note || '').trim().slice(0, 300),
+  return { id, service, site, last: cleanLast(a.last, service, home), name: String(a.name || '').trim().slice(0, 60), who: String(a.who || '').slice(0, 80), email: String(a.email || '').slice(0, 200), color: readable(a.color) || COLORS[0], note: String(a.note || '').trim().slice(0, 300),
     pattern: PATTERNS.includes(a.pattern) ? a.pattern : 'plain', badge: [...String(a.badge || '').trim()].slice(0, 8).join(''),
     photo: /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(a.photo || '') && a.photo.length < 900000 ? a.photo : '',
     brief: cleanBrief(a.brief, service, home) };
@@ -124,4 +133,4 @@ function fanSpots(services, w, h) {
   const reach = r + 56, k = Math.min(1, w / (reach + 40), h / (reach + 34)), fit = v => Math.round(v * k * 10) / 10;
   return { spots: spots.map(p => ({ x: fit(p.x), y: fit(p.y), d: fit(p.d) })), reach: Math.round(reach * k), width: Math.round((reach + 40) * k), height: Math.round((reach + 34) * k) };
 }
-module.exports = { hostOf, cleanSite, cleanLast, fanSpots, THEMES, cleanLook, cleanBrief, mergeBrief, NARROW, SNAP, cleanWidth, reorder, grouped, PATTERNS, findWho, label, COLORS, isWeb, SERVICES, belongs, cleanIcon, cleanAccount };
+module.exports = { readable, hostOf, cleanSite, cleanLast, fanSpots, THEMES, cleanLook, cleanBrief, mergeBrief, NARROW, SNAP, cleanWidth, reorder, grouped, PATTERNS, findWho, label, COLORS, isWeb, SERVICES, belongs, cleanIcon, cleanAccount };

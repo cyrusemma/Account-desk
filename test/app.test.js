@@ -37,7 +37,7 @@ await u.click('#edit');await u.fill('#n','Herbert');await u.click('#f .pri');awa
 
 await u.click('#edit');await u.fill('#b','AB');await u.click('#sw [aria-label=Mint]');await u.click('#pt [data-p=waves]');await u.click('#f .pri');await W(200);
 await u.locator('#list button').nth(0).click();await W(300);await u.click('#edit');await u.setInputFiles('#file',path.join(__dirname,'photo.png'));await W(500);await u.click('#f .pri');await W(300);await u.mouse.move(600,400);
-await u.click('#edit');await u.click('#sw [aria-label=Rose]');await u.click('#f .x');assert.equal(await u.evaluate(()=>[document.body.style.getPropertyValue('--c'),document.getElementById('sky').dataset.p].join()),'#ffd23f,photo');
+await u.click('#edit');await u.click('#sw [aria-label=Rose]');await u.click('#f .x');assert.equal(await u.evaluate(()=>[document.body.style.getPropertyValue('--c'),document.getElementById('pat').dataset.p].join()),'#ffd23f,photo');
 await u.locator('#list button').nth(1).click();await W(200);
 await W(3700);await u.click('#dbtn');await W(500);const cards=await u.locator('.card').allInnerTexts();assert.equal(cards.length,2);
 assert.match(cards[0],/Person One[\s\S]*Fix <b>bug[\s\S]*Plan for one/);assert.match(cards[1],/Herbert[\s\S]*Plan for two/);assert.doesNotMatch(cards.join(),/bad|twice|Plan for one[\s\S]*Plan for one/);
@@ -45,7 +45,10 @@ await u.locator('.card').nth(1).getByText('Plan for two').click();await W(400);a
 assert.ok(a.windows().some(w=>w.url().endsWith('/chat/aaaaaaaa')));assert.match(await u.locator('#list button').nth(1).innerText(),/Plan for two/);console.log('ok   dashboard shows a brief for each account');
 await u.click('#lk');for(const n of [1,2,3]){await u.locator('#th button').nth(n).click();await W(150);assert.equal(await u.evaluate(()=>document.body.dataset.theme),['bold','glass','night','retro'][n])}
 await u.locator('#th button').nth(0).click();await W(150);await u.uncheck('#bu');await W(150);assert.equal(await u.locator('#walk').isHidden(),true);await u.check('#bu');await u.uncheck('#mo');await W(150);assert.equal(await u.evaluate(()=>document.body.classList.contains('motion')),false);await u.check('#mo');
-await u.click('#k .x');console.log('ok   themes');
+assert.equal(await u.isVisible('#set'),true);await u.click('#tone');await u.evaluate(()=>desk.look({tint:'#000000'}));await W(150);const dark=await u.evaluate(()=>s.look.tint);assert.notEqual(dark,'#000000');assert.equal(await u.evaluate(()=>document.body.style.getPropertyValue('--c')),dark);await u.click('#tacc');
+await u.locator('[data-side=icons]').click();await W(200);assert.equal(await u.evaluate(()=>document.querySelector('aside').offsetWidth),64);await u.locator('[data-side=wide]').click();await u.click('#ck');await W(200);assert.match(await u.innerText('#chk'),/installed app/);
+await u.locator('#al button').nth(1).click();await W(300);assert.equal(await u.isVisible('#f'),true);await u.click('#f .x');assert.equal(await u.isVisible('#set'),false);
+await u.hover('#start');await W(700);assert.match(await u.innerText('#help'),/start page/);await u.mouse.move(600,300);console.log('ok   settings and themes');
 const px=()=>a.evaluate(({BaseWindow})=>BaseWindow.getAllWindows()[0].contentView.children.slice(1).filter(v=>v.getVisible()).map(v=>v.getBounds().x));
 await u.locator('#list button').nth(0).click();await W(700);assert.deepEqual(await px(),[264]);await u.locator('#list button').nth(1).click();await W(700);assert.deepEqual(await px(),[264]);console.log('ok   the page settles after gliding in');
 const names=()=>u.locator('#list b').allTextContents(),side=()=>u.evaluate(()=>document.querySelector('aside').offsetWidth);
@@ -53,7 +56,7 @@ await u.locator('#list li').nth(1).dragTo(u.locator('#list li').nth(0),{targetPo
 await u.locator('#list button').nth(0).focus();await u.keyboard.press('Alt+ArrowDown');await W(300);assert.deepEqual(await names(),['Person One','Herbert']);console.log('ok   accounts can be rearranged');
 const pull=async x=>{const w=await side();await u.mouse.move(w-3,300);await u.mouse.down();await u.mouse.move(w+(x-w)/2,300);await u.mouse.move(x,300);await u.mouse.up();await W(300)};
 await pull(350);assert.equal(await side(),350);await pull(70);assert.equal(await side(),64);await pull(300);assert.equal(await side(),300);
-await u.locator('#grip').dblclick();await W(200);assert.equal(await side(),64);await u.click('#nar');await W(200);assert.equal(await side(),300);console.log('ok   sidebar can be pulled');
+await u.locator('#grip').dblclick();await W(200);assert.equal(await side(),64);await u.click('#wide');await W(200);assert.equal(await side(),300);console.log('ok   sidebar can be pulled');
 await u.click('#add');await u.click('[data-s=chatgpt]');await W(4600);assert.deepEqual((await names()),['Person One','Herbert','Person Three']);
 assert.equal(await u.locator('#list li:has(button)').nth(2).locator('img.m').count(),1);assert.equal(await u.locator('#list li:has(button)').nth(0).locator('img.m').count(),0);
 assert.deepEqual(await u.locator('#list .sec').allInnerTexts(),['Claude','ChatGPT']);
@@ -84,7 +87,7 @@ await reduce(true);const still=await current();await mouseAt(30,20);await u.clic
 await u.click('#nest');await W(400);await mouseAt(30,20);await W(200);await mouseAt(900,600);await W(800);assert.equal(await isOpen(),false);
 await u.click('#nest');await W(400);await fan.click('[aria-label="Show sidebar"]',{force:true});await W(400);assert.equal(await side(),300);console.log('ok   accounts tuck away and spring out');
 await u.click('#slp');await W(200);assert.match(await u.innerText('#msg'),/asleep/);await u.click('#act');await W(300);
-await a.close();a=await start();u=await find(a,x=>x.includes('ui.html'));await u.waitForTimeout(1500);assert.equal(await u.evaluate(()=>document.querySelector('aside').offsetWidth),300);await list('restart:','Person One / one@example.com','Herbert / two@example.com');assert.equal(await u.evaluate(()=>[document.body.style.getPropertyValue('--c'),document.getElementById('sky').dataset.p].join()),'#8fe0c0,waves');
+await a.close();a=await start();u=await find(a,x=>x.includes('ui.html'));await u.waitForTimeout(1500);assert.equal(await u.evaluate(()=>document.querySelector('aside').offsetWidth),300);await list('restart:','Person One / one@example.com','Herbert / two@example.com');assert.equal(await u.evaluate(()=>[document.body.style.getPropertyValue('--c'),document.getElementById('pat').dataset.p].join()),'#8fe0c0,waves');
 for(const n of [0,1]){await u.locator('#list button').nth(n).click();await u.waitForTimeout(400)}assert.deepEqual((await views(a)).flat().sort(),['cookie:[who=one]undefinedundefined','cookie:[who=two]undefinedundefined']);console.log('ok   logins stay separate');
 await a.evaluate(({dialog})=>{dialog.showMessageBox=async()=>({response:1})});await u.click('#edit');await u.click('#del');await u.waitForTimeout(500);await list('removed:','Person One / one@example.com');
 await a.close();

@@ -21,7 +21,7 @@ const withSections = (tag, draw) => s.accounts.flatMap((a, i) => sections() && a
 const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }); };
 let drawn = '';
 function dashboard() {
-  $('dash').hidden = !s.dash; $('main').hidden = s.dash; $('dbtn').setAttribute('aria-pressed', s.dash);
+  $('dash').hidden = !s.dash; $('main').hidden = s.dash || s.set; $('set').hidden = !s.set; $('lk').setAttribute('aria-pressed', s.set); $('dbtn').setAttribute('aria-pressed', s.dash);
   const now = s.dash ? JSON.stringify([s.accounts, s.services, Math.floor(Date.now() / 60000)]) : '';
   if (now === drawn) return;
   const opening = !drawn;
@@ -78,25 +78,25 @@ function draw() {
   if (s.tuck) $('nest').replaceChildren(...[...s.accounts].sort((x, y) => (y.id === s.active) - (x.id === s.active)).slice(0, 5).map(c => { const i = el('i', '', c.badge || [...c.label][0].toUpperCase()); i.style.setProperty('--a', c.color); return i; }));
   document.body.classList.toggle('narrow', s.narrow); document.body.dataset.theme = s.look.theme;
   document.body.classList.toggle('motion', s.look.motion && !s.calm); document.body.classList.toggle('away', s.away); $('walk').hidden = !s.look.buddy;
-  $('tn').textContent = s.dash ? 'Dashboard' : a?.label || 'Account Desk'; $('te').textContent = s.dash ? 'All accounts' : a ? doing(a) : '';
+  $('tn').textContent = s.set ? 'Settings' : s.dash ? 'Dashboard' : a?.label || 'Account Desk'; $('te').textContent = s.set ? 'Saved as you change them' : s.dash ? 'All accounts' : a ? doing(a) : '';
   $('name').textContent = a?.label || 'No accounts';
   $('note').textContent = a ? a.email || (a.service === 'other' ? where(a) : 'Sign in on the right. The name fills in by itself.') : 'Press Add account to start.';
-  $('ver').textContent = 'Version ' + s.version;
   $('upd').hidden = !s.update; $('upd').textContent = s.narrow ? 'Update' : `Restart to update to ${s.update}`;
-  $('nar').textContent = s.narrow ? 'Wide' : 'Icons';
+  for (const [id, on] of [['wide', !s.narrow && !s.tuck], ['nar', s.narrow && !s.tuck], ['tuck', s.tuck]]) $(id).setAttribute('aria-pressed', on);
+  if (s.set) settings();
   document.body.style.setProperty('--w', s.width + 'px');
   const focused = document.activeElement?.dataset?.id;
   if (!held) $('list').replaceChildren(...withSections('li', (c, i) => {
     const li = el('li'), b = el('button'), t = el('span', 't'), k = badge(c);
     k.style.setProperty('--a', c.color); b.dataset.id = c.id; b.title = `${c.label}, ${c.kind}` + (i < 9 ? ` (Ctrl+${i + 1})` : '');
     t.append(el('b', '', c.label), el('span', '', o[c.id]?.error ? 'Not loading' : o[c.id]?.loading ? 'Loading…' : doing(c)));
-    b.append(k, t); b.setAttribute('aria-label', `${c.label}, ${c.kind}`); if (!s.dash && c.id === s.active) b.setAttribute('aria-current', 'true');
+    b.append(k, t); b.setAttribute('aria-label', `${c.label}, ${c.kind}`); if (!s.dash && !s.set && c.id === s.active) b.setAttribute('aria-current', 'true');
     b.onclick = () => desk.go(c.id); li.append(b); arrange(li, c.id); return li;
   }));
   const on = $('list').querySelector('[aria-current]');
   $('pill').hidden = !on;
   if (on) { $('pill').style.transform = `translateY(${on.parentElement.offsetTop + $('list').offsetTop}px)`; $('pill').style.height = on.offsetHeight + 'px'; }
-  const view = s.dash ? 'dash' : s.active;
+  const view = s.dash ? 'dash' : s.set ? 'set' : s.active;
   if (shown && shown !== view) { replay($('tn'), 'pop'); replay($('name'), 'pop'); replay($('buddy'), 'hop'); on?.querySelector('.i').classList.add('pop'); }
   shown = view;
   if (focused) $('list').querySelector(`[data-id="${focused}"]`)?.focus();
@@ -106,21 +106,40 @@ function draw() {
   dashboard();
   $('act').hidden = !a || (v && !v.error); $('act').textContent = v ? 'Try again' : 'Wake up';
 }
-function show(w) { $('home').style.display = w ? 'none' : 'contents'; $('f').hidden = w !== 'f'; $('l').hidden = w !== 'l'; $('k').hidden = w !== 'k'; $('s').hidden = w !== 's'; if (w === 'k') themes(); if (s) look(w === 'f' ? { color, pattern, photo } : act() || { color: '#d8d2c8' }); }
+function show(w) { $('home').style.display = w ? 'none' : 'contents'; $('f').hidden = w !== 'f'; $('l').hidden = w !== 'l'; $('s').hidden = w !== 's'; if (s) look(w === 'f' ? { color, pattern, photo } : act() || { color: '#d8d2c8' }); }
 function look(a) {
-  const b = document.body; b.style.setProperty('--c', a.color); $('sky').dataset.p = a.photo ? 'photo' : a.pattern || 'plain';
+  const b = document.body; b.style.setProperty('--c', $('f').hidden && s?.look.tint || a.color); b.classList.toggle('pic', !!a.photo); $('pat').dataset.p = a.photo ? 'photo' : a.pattern || 'plain';
   a.photo ? b.style.setProperty('--photo', `url("${a.photo}")`) : b.style.removeProperty('--photo');
 }
 const THEMES = { bold: ['Bold', 'Flat colour, strong and simple'], glass: ['Liquid glass', 'Frosted panels over flowing colour'], night: ['Night', 'Dark, with stars and a soft glow'], retro: ['Retro', 'Like a computer from the nineties'] };
 function themes() {
-  $('mo').checked = s.look.motion; $('bu').checked = s.look.buddy;
   $('th').replaceChildren(...Object.entries(THEMES).map(([id, [name, about]]) => {
     const b = el('button'), p = el('div', 'show'); p.dataset.t = id; b.type = 'button';
-    b.append(p, el('b', '', name), el('small', '', about)); b.setAttribute('aria-pressed', s.look.theme === id);
-    b.onclick = async () => { await desk.look({ theme: id }); themes(); $('th').children[Object.keys(THEMES).indexOf(id)].focus(); }; return b;
+    b.append(p, el('b', '', name), el('small', '', about)); b.onclick = () => desk.look({ theme: id }); return b;
+  }));
+}
+// The settings page. Every change is saved at once.
+let listed = '';
+function settings() {
+  if (!$('th').firstChild) themes();
+  [...$('th').children].forEach((b, i) => b.setAttribute('aria-pressed', s.look.theme === Object.keys(THEMES)[i]));
+  $('mo').checked = s.look.motion; $('bu').checked = s.look.buddy; $('re').checked = s.look.rest; $('rs').checked = s.look.resume; $('hi').checked = s.look.hints;
+  for (const b of $('sm').children) { b.setAttribute('aria-pressed', b.dataset.m === s.look.swoosh); b.disabled = !s.look.motion; }
+  $('tacc').setAttribute('aria-pressed', !s.look.tint); $('tone').setAttribute('aria-pressed', !!s.look.tint); $('tint').hidden = !s.look.tint; if (s.look.tint) $('tint').value = s.look.tint;
+  for (const b of document.querySelectorAll('[data-side]')) b.setAttribute('aria-pressed', b.dataset.side === (s.tuck ? 'tuck' : s.narrow ? 'icons' : 'wide'));
+  $('ver').textContent = 'Version ' + s.version;
+  const now = JSON.stringify(s.accounts.map(a => [a.id, a.label, a.color, a.badge, a.kind, a.icon, a.email]));
+  if (now === listed) return;
+  listed = now;
+  $('al').replaceChildren(...s.accounts.map(a => {
+    const li = el('li'), t = el('span', 't'), c = el('input'), e = el('button', '', 'Edit'), k = badge(a);
+    k.style.setProperty('--a', a.color); t.append(el('b', '', a.label), el('span', '', a.service === 'other' ? where(a) : `${a.kind}, ${where(a)}`));
+    c.type = 'color'; c.value = a.color; c.setAttribute('aria-label', 'Colour for ' + a.label); c.onchange = () => desk.save({ ...a, color: c.value });
+    e.setAttribute('aria-label', 'Edit ' + a.label); e.onclick = async () => { await desk.side('wide'); await desk.go(a.id); form(a); }; li.append(k, t, c, e); return li;
   }));
 }
 function swatches() {
+  $('own').value = color;
   // The sidebar previews each choice before it is saved.
   look({ color, pattern, photo }); $('nopic').hidden = !photo;
   $('pt').replaceChildren(...s.patterns.map(p => { const b = el('button'); b.type = 'button'; b.dataset.p = p; b.style.setProperty('--k', color); b.setAttribute('aria-label', p); b.setAttribute('aria-pressed', !photo && p === pattern); b.onclick = () => { pattern = p; photo = ''; swatches(); }; return b; }));
@@ -140,11 +159,32 @@ $('mo').onchange = () => desk.look({ motion: $('mo').checked }); $('bu').onchang
 $('buddy').onclick = () => replay($('buddy'), 'hop'); $('buddy').onanimationend = e => { if (e.animationName === 'hop') $('buddy').classList.remove('hop'); };
 let near = 0;
 $('nest').onpointerenter = () => { near = setTimeout(() => desk.fan(true), 90); }; $('nest').onpointerleave = () => clearTimeout(near); $('nest').onclick = () => { clearTimeout(near); desk.fan(true, true); };
-$('tuck').onclick = () => { show(); desk.tuck(); };
-$('lk').onclick = () => show('k');
+$('tuck').onclick = () => { show(); desk.side('tuck'); };
+$('lk').onclick = () => { show(); desk.settings(); }; $('setx').onclick = () => desk.settings();
+$('re').onchange = () => desk.look({ rest: $('re').checked }); $('rs').onchange = () => desk.look({ resume: $('rs').checked }); $('hi').onchange = () => desk.look({ hints: $('hi').checked });
+$('sm').onclick = e => { if (e.target.dataset.m) desk.look({ swoosh: e.target.dataset.m }); };
+$('tacc').onclick = () => desk.look({ tint: '' }); $('tone').onclick = () => desk.look({ tint: s.look.tint || act()?.color || '#ffd23f' }); $('tint').onchange = () => desk.look({ tint: $('tint').value });
+document.querySelectorAll('[data-side]').forEach(b => b.onclick = () => desk.side(b.dataset.side));
+$('ck').onclick = async () => { $('chk').textContent = 'Checking…'; $('chk').textContent = await desk.check(); };
+$('own').oninput = () => { color = $('own').value; look({ color, pattern, photo }); };
+// Short notes that explain a button. They stay inside the sidebar, because account pages sit on top of everything else.
+let hint = 0;
+const unhint = () => { clearTimeout(hint); $('help').hidden = true; };
+function explain(e) {
+  const b = e.target.closest?.('[data-h]'); unhint();
+  if (!b || !s?.look.hints || (e.type === 'focusin' && !b.matches(':focus-visible'))) return;
+  if (s.narrow) { b.title = b.dataset.h; return; }
+  b.removeAttribute('title');
+  hint = setTimeout(() => {
+    const h = $('help'), r = b.getBoundingClientRect(), side = document.querySelector('aside').getBoundingClientRect();
+    h.textContent = b.dataset.h; h.hidden = false;
+    r.top - side.top > h.offsetHeight + 60 ? (h.style.top = r.top - side.top - h.offsetHeight - 8 + 'px') : (h.style.top = r.bottom - side.top + 8 + 'px');
+  }, e.type === 'focusin' ? 0 : 450);
+}
+document.addEventListener('pointerover', explain); document.addEventListener('focusin', explain); document.addEventListener('pointerdown', unhint); document.addEventListener('focusout', unhint);
 $('dbtn').onclick = () => desk.dashboard();
 $('upd').onclick = () => { $('upd').disabled = true; desk.update(); };
-$('nar').onclick = () => desk.toggle(); $('act').onclick = () => act() && s.open.some(v => v.id === s.active) ? desk.reload() : desk.go(s.active);
+$('wide').onclick = () => desk.side('wide'); $('nar').onclick = () => desk.side('icons'); $('act').onclick = () => act() && s.open.some(v => v.id === s.active) ? desk.reload() : desk.go(s.active);
 document.querySelectorAll('.x').forEach(b => b.onclick = () => show());
 document.onkeydown = e => { if (e.key === 'Escape') show(); };
 $('f').onsubmit = async e => { e.preventDefault(); const m = await desk.save({ id: editing, name: $('n').value, note: $('o').value, badge: $('b').value, color, pattern, photo }); m ? $('err').textContent = m : show(); };

@@ -73,7 +73,7 @@ function run() {
 function stop() { clearTimeout(timer); holding?.e.classList.remove('hold'); holding = null; }
 function rest(b) {
   stop(); holding = b;
-  if (!b?.hold || !lively()) return;
+  if (!b?.hold || !lively() || !s.look.rest) return;
   timer = setTimeout(() => { b.e.classList.add('hold'); timer = setTimeout(() => { if (s.fanOpen && holding === b) { stop(); b.pick(); } }, HOLD); }, 250);
 }
 let from = null;
