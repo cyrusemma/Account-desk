@@ -1,8 +1,8 @@
 /* The bubbles that spring out of the corner. This page is see-through and sits on top of the account page. */
-:root { --ink: #141210; --tag: #141210; --on: #fff; --shade: #14121066 }
+:root { --ink: #141210; --tag: #141210; --on: #fff; --shade: #14121040 }
 [data-theme=glass] { --tag: #fffffff2; --on: #141210; --shade: #ffffff8c } [data-theme=night] { --tag: #22222d; --on: #f4f1ea; --shade: #101017b3 } [data-theme=retro] { --tag: #000080; --shade: #00808080 }
 * { box-sizing: border-box } html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; font: 13px/1.2 "Segoe UI", system-ui, sans-serif }
-#shade { position: fixed; inset: 0; background: radial-gradient(circle at 30px -20px, var(--shade) 45%, #0000 calc(var(--reach) * 1px)); opacity: 0; transition: opacity .2s } .open #shade { opacity: 1 }
+#shade { position: fixed; inset: 0; background: radial-gradient(circle at 30px -20px, var(--shade) 25%, #0000 calc(var(--reach) * 1px)); opacity: 0; transition: opacity .2s } .open #shade { opacity: 1 }
 .b { position: absolute; left: 0; top: 0; width: var(--d); height: var(--d); margin: calc(var(--d) / -2) 0 0 calc(var(--d) / -2); padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; will-change: transform }
 .f { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 50%; background: var(--a, #fff); color: #141210; border: 2.5px solid #141210; font-size: calc(var(--d) * .4); font-weight: 800; box-shadow: 0 5px 14px #1412104d; transition: scale .18s cubic-bezier(.3, 1.6, .5, 1) }
 [data-theme=glass] .f { border-color: #ffffffe6; background: radial-gradient(circle at 32% 24%, #fff, #fff0 46%), color-mix(in srgb, var(--a, #fff) 86%, #fff) } [data-theme=retro] .f { border-radius: 0 }

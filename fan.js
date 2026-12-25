@@ -29,10 +29,10 @@ function build() {
     bubble(spots[0], 'Dashboard', icon(ICONS.dash), () => desk.dashboard()),
     bubble(spots[1], 'Show sidebar', icon(ICONS.side), () => desk.tuck()),
     ...s.accounts.map((a, i) => {
-      const b = bubble(spots[i + 2], a.label, a.badge || [...a.label][0].toUpperCase(), () => desk.go(a.id), a.color), f = b.e.firstChild, v = s.services[a.service];
+      const b = bubble(spots[i + 2], a.label, a.badge || [...a.label][0].toUpperCase(), () => desk.go(a.id), a.color), f = b.e.querySelector('.f'), v = s.services[a.service];
       if (v.icon) { const g = el('img'); g.src = v.icon; g.alt = ''; f.append(g); }
       if (s.look.buddy) { b.eyes = el('span', 'e'); b.eyes.append(el('i'), el('i')); f.append(b.eyes); }
-      b.e.setAttribute('aria-label', `${a.label}, ${v.name}`); b.e.dataset.id = a.id; b.e.append(ring());
+      b.e.setAttribute('aria-label', `${a.label}, ${v.name}`); b.e.dataset.id = a.id; b.e.prepend(ring());
       if (!s.dash && a.id === s.active) b.e.setAttribute('aria-current', 'true'); else b.hold = true;
       return b;
     })];

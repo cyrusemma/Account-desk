@@ -84,11 +84,11 @@ function grouped(accounts) { return Object.keys(SERVICES).flatMap(k => accounts.
 function fanSpots(services, w, h) {
   const at = (r, t) => ({ x: 30 + r * Math.cos(t), y: -20 + r * Math.sin(t) });
   const spots = [{ ...at(92, .58), d: 42 }, { ...at(92, 1.36), d: 42 }];
-  let r = 84;
+  let r = 74;
   for (const s of Object.keys(SERVICES)) {
     let left = services.filter(x => x === s).length;
     while (left > 0) {
-      r += 88;
+      r += 102;
       const from = Math.asin(60 / r), to = Math.acos(18 / r), n = Math.min(left, Math.floor((to - from) * r / 92) + 1);
       for (let i = 0; i < n; i++) spots.push({ ...at(r, n === 1 ? (from + to) / 2 : from + (to - from) * (i + (n < 3 ? .5 : 0)) / (n < 3 ? n : n - 1)), d: 56 });
       left -= n;
