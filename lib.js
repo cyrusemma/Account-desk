@@ -94,7 +94,7 @@ function fanSpots(services, w, h) {
       left -= n;
     }
   }
-  const reach = r + 56, k = Math.min(1, w / (reach + 40), h / reach), fit = v => Math.round(v * k * 10) / 10;
-  return { spots: spots.map(p => ({ x: fit(p.x), y: fit(p.y), d: fit(p.d) })), reach: Math.round(reach * k), width: Math.round((reach + 40) * k), height: Math.round(reach * k) };
+  const reach = r + 56, k = Math.min(1, w / (reach + 40), h / (reach + 34)), fit = v => Math.round(v * k * 10) / 10;
+  return { spots: spots.map(p => ({ x: fit(p.x), y: fit(p.y), d: fit(p.d) })), reach: Math.round(reach * k), width: Math.round((reach + 40) * k), height: Math.round((reach + 34) * k) };
 }
 module.exports = { fanSpots, THEMES, cleanLook, cleanBrief, mergeBrief, NARROW, SNAP, cleanWidth, reorder, grouped, PATTERNS, findWho, label, COLORS, isWeb, SERVICES, belongs, cleanIcon, cleanAccount };
