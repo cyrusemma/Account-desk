@@ -16,9 +16,10 @@ const mine = (id, url) => belongs(url, acc(id)?.service, home(id)); // is this a
 const TOP = 40; // our own title bar
 const UI = pathToFileURL(path.join(__dirname, 'ui.html')).href;
 const FAN = pathToFileURL(path.join(__dirname, 'fan.html')).href;
+const FX = pathToFileURL(path.join(__dirname, 'fx.html')).href;
 const FILE = () => path.join(app.getPath('userData'), 'accounts.json');
 
-let win, ui, fan, fanOpen = false, state, update = '', page = '', away = false; // page: '' shows the account, 'dash' the dashboard, 'set' the settings
+let win, ui, fan, fanOpen = false, fx, state, update = '', page = '', away = false; // page: '' shows the account, 'dash' the dashboard, 'set' the settings
 const views = new Map(); // account id -> WebContentsView
 
 const first = () => ({ v: 2, accounts: [cleanAccount({ id: 'acc1' })], active: 'acc1', narrow: false, tuck: false, width: cleanWidth(), look: cleanLook(), icons: {} });
@@ -101,7 +102,7 @@ function push() {
 let shift = 0, glide = null;
 function slide() {
   clearInterval(glide); shift = 0;
-  if (!state.look.motion || calm()) return;
+  if (!state.look.motion || calm() || state.look.swoosh === 'none') return;
   const from = Date.now();
   shift = 80;
   glide = setInterval(() => {
@@ -110,6 +111,25 @@ function slide() {
     if (t === 1) clearInterval(glide);
     layout();
   }, 12);
+}
+// The particle swoosh: photograph the old page, lay the photo on top, show the new page behind it, then let the photo blow away.
+let keep = '', swooshes = 0, swooshTimer = null;
+function unswoosh() { swooshes++; clearTimeout(swooshTimer); keep = ''; if (fx && !fx.webContents.isDestroyed()) fx.setVisible(false); }
+async function swoosh(from, to) {
+  const turn = ++swooshes, old = views.get(from);
+  keep = from;
+  const shot = await Promise.race([old.webContents.capturePage().catch(() => null), new Promise(r => setTimeout(r, 250))]);
+  if (turn !== swooshes || !win || win.isDestroyed()) return;
+  if (!shot || shot.isEmpty() || !acc(to)) { unswoosh(); slide(); layout(); return; }
+  const b = old.getBounds(), img = shot.getSize().width > 1100 ? shot.resize({ width: 1100 }) : shot;
+  fx.setBounds(b); fx.setBorderRadius(THEMES[state.look.theme].radius);
+  win.contentView.addChildView(fx); fx.setVisible(true);
+  fx.webContents.send('swoosh', { img: 'data:image/jpeg;base64,' + img.toJPEG(75).toString('base64'), color: acc(to).color });
+  swooshTimer = setTimeout(() => { unswoosh(); layout(); }, 1800); // never leave the picture hanging
+}
+function fxSays(what) {
+  if (what === 'ready') { keep = ''; layout(); if (!page) views.get(state.active)?.webContents.focus(); }
+  if (what === 'done') { unswoosh(); layout(); }
 }
 function layout() {
   if (!win || win.isDestroyed()) return;
@@ -121,13 +141,15 @@ function layout() {
   for (const [id, v] of views) {
     v.setBounds({ x: side + (id === state.active ? shift : 0), y: TOP, width: Math.max(0, w - side - inset), height: Math.max(0, h - TOP - inset) });
     v.setBorderRadius(radius);
-    v.setVisible(!page && id === state.active && !v.failed);
+    v.setVisible(!page && (keep ? id === keep : id === state.active && !v.failed));
   }
 }
 function go(id, url) {
   if (!acc(id)) return;
   spring(false);
   const moved = state.active !== id || !!page;
+  const from = state.active, fly = moved && !page && from !== id && state.look.swoosh === 'particles' && state.look.motion && !calm() && views.has(from) && !views.get(from).failed;
+  unswoosh();
   state.active = id; page = '';
   let v = views.get(id);
   if (!v) {
@@ -146,9 +168,9 @@ function go(id, url) {
     url ||= (state.look.resume && acc(id).last?.url) || home(id);
   }
   if (url) { v.failed = ''; v.webContents.loadURL(url).catch(() => {}); }
-  if (moved) slide();
+  if (fly) { clearInterval(glide); shift = 0; swoosh(from, id); } else if (moved) slide();
   save(); layout(); push();
-  if (!v.failed) v.webContents.focus();
+  if (!v.failed && !keep) v.webContents.focus();
 }
 // After sign-in, ask the service (inside that account's own page) who is signed in, so the sidebar can name it.
 // These addresses are not a documented API: if they change, the account keeps a plain name that can be edited.
@@ -218,6 +240,7 @@ function recent(id) {
   }, 1500));
 }
 function turn(to) {
+  unswoosh();
   spring(false);
   page = page === to ? '' : to; layout(); push();
   if (page === 'dash') for (const id of views.keys()) brief(id, 0);
@@ -225,6 +248,7 @@ function turn(to) {
 }
 const dashboard = () => turn('dash'), settings = () => turn('set');
 function sleep(id) {
+  if (keep === id) unswoosh();
   const v = views.get(id);
   if (!v) return;
   views.delete(id);
@@ -232,11 +256,11 @@ function sleep(id) {
   v.webContents.close();
 }
 function reload() { const v = views.get(state.active); if (!v) return go(state.active); const u = v.webContents.getURL(); v.failed ? go(state.active, isWeb(u) ? u : home(state.active)) : v.webContents.reload(); }
-function toggle() { if (state.tuck) return tuck(); state.narrow = !state.narrow; save(); layout(); push(); }
+function toggle() { unswoosh(); if (state.tuck) return tuck(); state.narrow = !state.narrow; save(); layout(); push(); }
 
 // Tucked away: the sidebar is gone and the accounts are a small pile in the title bar.
 // Point at the pile and they spring out over the page, in a see-through view of their own (fan.html).
-function tuck() { spring(false); state.tuck = !state.tuck && state.accounts.length > 0; save(); layout(); push(); }
+function tuck() { spring(false); unswoosh(); state.tuck = !state.tuck && state.accounts.length > 0; save(); layout(); push(); }
 let watch = null, hiding = null;
 function spring(open, focus) {
   if (!open === !fanOpen || (open && !state.tuck)) return;
@@ -257,14 +281,15 @@ function spring(open, focus) {
 
 function handle(name, fn) {
   // Only the app's own sidebar and bubbles may call these, never a web page.
-  ipcMain.handle(name, (e, ...a) => { if (!(e.sender === ui.webContents && e.senderFrame?.url === UI) && !(e.sender === fan.webContents && e.senderFrame?.url === FAN)) throw new Error('Not allowed'); return fn(...a); });
+  ipcMain.handle(name, (e, ...a) => { if (!(e.sender === ui.webContents && e.senderFrame?.url === UI) && !(e.sender === fan.webContents && e.senderFrame?.url === FAN) && !(e.sender === fx.webContents && e.senderFrame?.url === FX && name === 'fx')) throw new Error('Not allowed'); return fn(...a); });
 }
 handle('ready', () => push());
 handle('go', id => go(String(id)));
 handle('home', id => go(String(id), home(String(id))));
 handle('dashboard', dashboard);
 handle('settings', settings);
-handle('side', how => { spring(false); state.tuck = how === 'tuck' && state.accounts.length > 0; if (how !== 'tuck') state.narrow = how === 'icons'; save(); layout(); push(); });
+handle('fx', fxSays);
+handle('side', how => { spring(false); unswoosh(); state.tuck = how === 'tuck' && state.accounts.length > 0; if (how !== 'tuck') state.narrow = how === 'icons'; save(); layout(); push(); });
 handle('check', () => check());
 handle('open', (id, url) => { if (mine(String(id), String(url))) go(String(id), String(url)); });
 handle('reload', reload);
@@ -362,18 +387,18 @@ function create() {
   ui = new WebContentsView({ webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false } });
   win.contentView.addChildView(ui);
   fan = new WebContentsView({ webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, transparent: true } });
-  fan.setBackgroundColor('#00000000'); fan.setVisible(false);
-  win.contentView.addChildView(fan);
-  for (const [v, url] of [[ui, UI], [fan, FAN]]) {
+  fx = new WebContentsView({ webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, transparent: true } });
+  for (const v of [fan, fx]) { v.setBackgroundColor('#00000000'); v.setVisible(false); win.contentView.addChildView(v); }
+  for (const [v, url] of [[ui, UI], [fan, FAN], [fx, FX]]) {
     v.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     v.webContents.on('will-navigate', e => e.preventDefault());
     v.webContents.loadURL(url);
   }
-  win.on('resize', layout);
+  win.on('resize', () => { unswoosh(); layout(); });
   win.on('blur', () => { away = true; spring(false); push(); });
   win.on('focus', () => { away = false; push(); });
   win.on('close', () => { if (!win.isMaximized() && !win.isMinimized()) state.bounds = win.getBounds(); save(); });
-  win.on('closed', () => { clearInterval(glide); clearInterval(watch); clearTimeout(hiding); fan.webContents.close(); for (const v of views.values()) v.webContents.close(); views.clear(); ui.webContents.close(); win = null; });
+  win.on('closed', () => { clearInterval(glide); clearInterval(watch); clearTimeout(hiding); clearTimeout(swooshTimer); fan.webContents.close(); fx.webContents.close(); for (const v of views.values()) v.webContents.close(); views.clear(); ui.webContents.close(); win = null; });
   layout();
   if (state.active) go(state.active);
 }

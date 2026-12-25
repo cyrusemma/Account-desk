@@ -29,7 +29,9 @@
       "ui.js",
       "fan.html",
       "fan.css",
-      "fan.js"
+      "fan.js",
+      "fx.html",
+      "fx.js"
     ],
     "win": {
       "target": [

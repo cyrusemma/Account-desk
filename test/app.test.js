@@ -50,7 +50,8 @@ await u.locator('[data-side=icons]').click();await W(200);assert.equal(await u.e
 await u.locator('#al button').nth(1).click();await W(300);assert.equal(await u.isVisible('#f'),true);await u.click('#f .x');assert.equal(await u.isVisible('#set'),false);
 await u.hover('#start');await W(700);assert.match(await u.innerText('#help'),/start page/);await u.mouse.move(600,300);console.log('ok   settings and themes');
 const px=()=>a.evaluate(({BaseWindow})=>BaseWindow.getAllWindows()[0].contentView.children.slice(1).filter(v=>v.getVisible()).map(v=>v.getBounds().x));
-await u.locator('#list button').nth(0).click();await W(700);assert.deepEqual(await px(),[264]);await u.locator('#list button').nth(1).click();await W(700);assert.deepEqual(await px(),[264]);console.log('ok   the page settles after gliding in');
+for(const how of ['particles','glide','none']){await u.evaluate(h=>desk.look({swoosh:h}),how);for(const n of [0,1]){await u.locator('#list button').nth(n).click();await W(1500);assert.deepEqual(await px(),[264],how);assert.equal(await u.innerText('#name'),['Person One','Herbert'][n])}}
+await u.evaluate(()=>desk.look({swoosh:'particles'}));for(const n of [0,1,0,1,0,1]){await u.locator('#list button').nth(n).click();await W(120)}await W(2000);assert.deepEqual(await px(),[264]);console.log('ok   every way of switching ends on the right page, even in a hurry');
 const names=()=>u.locator('#list b').allTextContents(),side=()=>u.evaluate(()=>document.querySelector('aside').offsetWidth);
 await u.locator('#list li').nth(1).dragTo(u.locator('#list li').nth(0),{targetPosition:{x:60,y:5}});await W(300);assert.deepEqual(await names(),['Herbert','Person One']);
 await u.locator('#list button').nth(0).focus();await u.keyboard.press('Alt+ArrowDown');await W(300);assert.deepEqual(await names(),['Person One','Herbert']);console.log('ok   accounts can be rearranged');
