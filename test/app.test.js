@@ -1,0 +1,36 @@
+// Runs the real app against a small fake website, so no real account is touched.
+// Needs: npm install, then npm i --no-save playwright, then npm test
+const assert=require('assert');
+const {_electron}=require('playwright'),http=require('http'),fs=require('fs');const path=require('path'),os=require('os');const ROOT=path.join(__dirname,'..');const S=fs.mkdtempSync(path.join(os.tmpdir(),'desk-'))+path.sep;
+const {isClaude}=require('../lib.js');
+for(const [u,x] of [['https://claude.ai/chat/1',1],['https://claude.ai.evil.com/',0],['https://evilclaude.ai/',0],['http://claude.ai/',0],['https://claude.ai@evil.com/',0],['javascript:1',0]])if(isClaude(u,'https://claude.ai/')!=!!x)throw Error('isClaude is wrong for '+u);
+const srv=http.createServer((q,r)=>{const c=q.headers.cookie||'';if(q.url.startsWith('/api/')){const w=c.match(/who=(\w+)/);if(!w||q.url!=='/api/bootstrap'){r.statusCode=403;return r.end('{}')}r.setHeader('content-type','application/json');return r.end(JSON.stringify({account:{email_address:w[1]+'@example.com',full_name:w[1]=='one'?'Person One':''}}))}const m=q.url.match(/login=(\w+)/);if(m)r.setHeader('set-cookie','who='+m[1]+'; Max-Age=99999');r.setHeader('content-type','text/html');r.end('<title>x</title><body style="font:30px sans-serif;padding:60px"><p id=w>cookie:['+c+']</p>test page, not Claude<script>document.title=typeof window.desk+typeof require</script>')}).listen(8123,async()=>{
+fs.rmSync(S+'ud',{recursive:true,force:true});
+const start=()=>_electron.launch({executablePath:require('electron'),args:['--no-sandbox','--user-data-dir='+S+'ud',ROOT],env:{...process.env,DESK_HOME:'http://localhost:8123/'}});
+const find=async(a,f)=>{for(let i=0;i<50;i++){for(const w of a.windows())if(f(w.url()))return w;await new Promise(r=>setTimeout(r,100))}throw Error('nowin '+a.windows().map(w=>w.url()))};
+const views=a=>a.evaluate(({webContents})=>Promise.all(webContents.getAllWebContents().filter(w=>w.getURL().startsWith('http')).map(async w=>[await w.executeJavaScript('document.getElementById("w").textContent+document.title')])));
+let a=await start();let u=await find(a,x=>x.includes('ui.html'));const W=t=>u.waitForTimeout(t);
+u.on('pageerror',e=>{throw e});await W(800);
+const link=async l=>{await u.click('#open');await u.fill('#u',l);await u.click('#l .pri');await W(500)};
+await link('https://evil.com/');assert.equal(await u.innerText('#lerr'),'That is not a claude.ai link.');await u.click('#l .x');
+
+const list=async(t,...want)=>{const got=(await u.locator('#list li').allInnerTexts()).map(x=>x.split('\n').slice(1).join(' / '));assert.deepEqual(got,want,t);console.log('ok  ',t)};
+await W(1300);await list('first run:','My account / Not signed in yet');
+await link('http://localhost:8123/?login=one');await W(1700);await list('signed in:','Person One / one@example.com');
+await u.click('#add');await W(1800);await list('added:','Person One / one@example.com','New account / Not signed in yet');
+await link('http://localhost:8123/?login=two');await W(1700);await list('second signed in:','Person One / one@example.com','two@example.com / two@example.com');
+await u.click('#edit');await u.fill('#n','Herbert');await u.click('#f .pri');await W(200);await list('renamed:','Person One / one@example.com','Herbert / two@example.com');
+
+await u.click('#edit');await u.fill('#b','AB');await u.click('#sw [aria-label=Mint]');await u.click('#pt [data-p=waves]');await u.click('#f .pri');await W(200);
+await u.locator('#list button').nth(0).click();await W(300);await u.click('#edit');await u.setInputFiles('#file',path.join(__dirname,'photo.png'));await W(500);await u.click('#f .pri');await W(300);await u.mouse.move(600,400);
+await u.click('#edit');await u.click('#sw [aria-label=Rose]');await u.click('#f .x');assert.equal(await u.evaluate(()=>[document.body.style.getPropertyValue('--c'),document.body.dataset.p].join()),'#ffd23f,photo');
+await u.locator('#list button').nth(1).click();await W(200);
+await u.click('#slp');await W(200);assert.match(await u.innerText('#msg'),/asleep/);await u.click('#act');await W(300);
+await a.close();a=await start();u=await find(a,x=>x.includes('ui.html'));await u.waitForTimeout(1500);await list('restart:','Person One / one@example.com','Herbert / two@example.com');assert.equal(await u.evaluate(()=>[document.body.style.getPropertyValue('--c'),document.body.dataset.p].join()),'#8fe0c0,waves');
+for(const n of [0,1]){await u.locator('#list button').nth(n).click();await u.waitForTimeout(400)}assert.deepEqual((await views(a)).flat().sort(),['cookie:[who=one]undefinedundefined','cookie:[who=two]undefinedundefined']);console.log('ok   logins stay separate');
+await a.evaluate(({dialog})=>{dialog.showMessageBox=async()=>({response:1})});await u.click('#edit');await u.click('#del');await u.waitForTimeout(500);await list('removed:','Person One / one@example.com');
+await a.close();
+fs.rmSync(S+'ud',{recursive:true,force:true});fs.mkdirSync(S+'ud/Partitions/acc1',{recursive:true});fs.writeFileSync(S+'ud/accounts.json',JSON.stringify({accounts:['acc1','acc2'].map(id=>({id,name:'Old'})),active:'acc1'}));
+a=await start();u=await find(a,x=>x.includes('ui.html'));await u.waitForTimeout(800);await list('from v1:','My account / Not signed in yet');
+await a.close();srv.close();console.log('All checks passed');process.exit()});
+process.on('unhandledRejection',e=>{console.error(e);process.exit(1)});

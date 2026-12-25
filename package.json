@@ -1,12 +1,13 @@
 {
   "name": "account-desk",
   "productName": "Account Desk",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "All your Claude accounts in one window, each with its own login",
   "private": true,
   "main": "main.js",
   "scripts": {
-    "start": "electron ."
+    "start": "electron .",
+    "test": "node test/app.test.js"
   },
   "devDependencies": {
     "electron": "45.8.2"
