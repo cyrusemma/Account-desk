@@ -36,6 +36,7 @@ GitHub then tests the app on a Windows computer, builds the installer, tries it,
 | `lib.js` | Small helpers with no window, such as what each service looks like and whether a link really belongs to it |
 | `preload.js` | The bridge: the only actions the sidebar may ask `main.js` to do |
 | `ui.html`, `ui.js` | The title bar, sidebar and dashboard you see and click |
+| `fan.html`, `fan.css`, `fan.js` | The bubbles that spring out when the sidebar is tucked away |
 | `ui.css`, `themes.css`, `motion.css` | The shared layout, one block per theme, and everything that moves |
 | `test/` | Opens the real app against a fake website and checks it |
 | `build/icon.png` | The app icon |

@@ -70,6 +70,8 @@ const replay = (e, c) => { e.classList.remove(c); void e.getBoundingClientRect()
 function draw() {
   const a = act(), o = Object.fromEntries(s.open.map(v => [v.id, v]));
   if ($('f').hidden) look(a || { color: '#d8d2c8' });
+  document.body.classList.toggle('tucked', s.tuck); $('nest').hidden = !s.tuck; $('nest').classList.toggle('out', s.fanOpen);
+  if (s.tuck) $('nest').replaceChildren(...[...s.accounts].sort((x, y) => (y.id === s.active) - (x.id === s.active)).slice(0, 5).map(c => { const i = el('i', '', c.badge || [...c.label][0].toUpperCase()); i.style.setProperty('--a', c.color); return i; }));
   document.body.classList.toggle('narrow', s.narrow); document.body.dataset.theme = s.look.theme;
   document.body.classList.toggle('motion', s.look.motion && !s.calm); document.body.classList.toggle('away', s.away); $('walk').hidden = !s.look.buddy;
   $('tn').textContent = s.dash ? 'Dashboard' : a?.label || 'Account Desk'; $('te').textContent = s.dash ? 'All accounts' : a?.note || a?.email || '';
@@ -132,6 +134,9 @@ $('open').onclick = () => { $('who').textContent = act().label; $('u').value = '
 $('start').onclick = () => desk.home(s.active); $('rel').onclick = () => desk.reload(); $('slp').onclick = () => desk.sleep(s.active);
 $('mo').onchange = () => desk.look({ motion: $('mo').checked }); $('bu').onchange = () => desk.look({ buddy: $('bu').checked });
 $('buddy').onclick = () => replay($('buddy'), 'hop'); $('buddy').onanimationend = e => { if (e.animationName === 'hop') $('buddy').classList.remove('hop'); };
+let near = 0;
+$('nest').onpointerenter = () => { near = setTimeout(() => desk.fan(true), 90); }; $('nest').onpointerleave = () => clearTimeout(near); $('nest').onclick = () => { clearTimeout(near); desk.fan(true, true); };
+$('tuck').onclick = () => { show(); desk.tuck(); };
 $('lk').onclick = () => show('k');
 $('dbtn').onclick = () => desk.dashboard();
 $('upd').onclick = () => { $('upd').disabled = true; desk.update(); };
@@ -162,5 +167,5 @@ grip.onpointermove = e => { if (pulling) desk.width(e.clientX); };
 grip.onpointerup = grip.onpointercancel = e => { if (!pulling) return; pulling = false; grip.classList.remove('on'); desk.width(s.narrow ? 0 : s.width, true); };
 grip.ondblclick = () => desk.toggle();
 grip.onkeydown = e => { if (e.key === 'ArrowLeft') desk.width((s.narrow ? 0 : s.width) - 20, true); if (e.key === 'ArrowRight') desk.width(s.narrow ? 180 : s.width + 20, true); };
-desk.onState(n => { const nar = n.narrow && !s?.narrow; if (s && n.active !== s.active) show(); s = n; if (nar) show(); draw(); });
+desk.onState(n => { const nar = n.narrow && !s?.narrow; if (s && n.active !== s.active) show(); s = n; if (nar || n.tuck) show(); draw(); });
 desk.ready();

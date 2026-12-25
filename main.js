@@ -1,9 +1,9 @@
 // Account Desk: one window, one isolated browser session per Claude account.
-const { app, BaseWindow, WebContentsView, Menu, ipcMain, session, shell, dialog, systemPreferences } = require('electron');
+const { app, BaseWindow, WebContentsView, Menu, ipcMain, session, shell, dialog, systemPreferences, screen } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
-const { SERVICES, belongs, cleanIcon, isWeb, cleanAccount: clean, cleanBrief, mergeBrief, cleanLook, THEMES, findWho, label, reorder, grouped, cleanWidth, COLORS, PATTERNS, NARROW, SNAP } = require('./lib');
+const { fanSpots, SERVICES, belongs, cleanIcon, isWeb, cleanAccount: clean, cleanBrief, mergeBrief, cleanLook, THEMES, findWho, label, reorder, grouped, cleanWidth, COLORS, PATTERNS, NARROW, SNAP } = require('./lib');
 
 // These can only be overridden when running from source, for tests.
 const fake = v => !app.isPackaged && process.env[v];
@@ -13,12 +13,13 @@ const home = id => HOMES[acc(id)?.service || 'claude'];
 const mine = (id, url) => belongs(url, acc(id)?.service, home(id)); // is this address the account's own service?
 const TOP = 40; // our own title bar
 const UI = pathToFileURL(path.join(__dirname, 'ui.html')).href;
+const FAN = pathToFileURL(path.join(__dirname, 'fan.html')).href;
 const FILE = () => path.join(app.getPath('userData'), 'accounts.json');
 
-let win, ui, state, update = '', dash = false, away = false;
+let win, ui, fan, fanOpen = false, state, update = '', dash = false, away = false;
 const views = new Map(); // account id -> WebContentsView
 
-const first = () => ({ v: 2, accounts: [cleanAccount({ id: 'acc1' })], active: 'acc1', narrow: false, width: cleanWidth(), look: cleanLook(), icons: {} });
+const first = () => ({ v: 2, accounts: [cleanAccount({ id: 'acc1' })], active: 'acc1', narrow: false, tuck: false, width: cleanWidth(), look: cleanLook(), icons: {} });
 const nameOf = id => { const i = state.accounts.findIndex(a => a.id === id); return i < 0 ? '' : label(state.accounts[i], i); };
 function load() {
   try {
@@ -28,7 +29,7 @@ function load() {
     if (!s.v) accounts = accounts.filter(a => fs.existsSync(path.join(app.getPath('userData'), 'Partitions', a.id))).map(a => ({ ...a, name: '' }));
     if (!accounts.length && !s.v) return first();
     accounts = grouped(accounts);
-    return { v: 2, accounts, active: accounts.some(a => a.id === s.active) ? s.active : accounts[0]?.id || '', narrow: !!s.narrow, width: cleanWidth(s.width), look: cleanLook(s.look), icons: Object.fromEntries(Object.keys(SERVICES).map(k => [k, cleanIcon(s.icons?.[k])])), bounds: s.bounds };
+    return { v: 2, accounts, active: accounts.some(a => a.id === s.active) ? s.active : accounts[0]?.id || '', narrow: !!s.narrow, tuck: !!s.tuck && accounts.length > 0, width: cleanWidth(s.width), look: cleanLook(s.look), icons: Object.fromEntries(Object.keys(SERVICES).map(k => [k, cleanIcon(s.icons?.[k])])), bounds: s.bounds };
   } catch (e) {
     if (e.code !== 'ENOENT') try { fs.copyFileSync(FILE(), FILE() + '.damaged'); } catch {}
     return first();
@@ -87,9 +88,12 @@ function guard(wc, id) {
 
 // Windows has its own "show animations" setting, and it wins.
 const calm = () => { try { return systemPreferences.getAnimationSettings().prefersReducedMotion; } catch { return false; } };
+const spots = () => { const [w, h] = win.getContentSize(); return fanSpots(state.accounts.map(a => a.service), w, h - TOP); };
 function push() {
   if (!ui || ui.webContents.isDestroyed()) return;
-  ui.webContents.send('state', { ...state, bounds: undefined, version: app.getVersion(), update, dash, away, calm: calm(), accounts: state.accounts.map((a, i) => ({ ...a, label: label(a, i) })), services: Object.fromEntries(Object.entries(SERVICES).map(([k, v]) => [k, { name: v.name, code: v.code, icon: state.icons[k] || '' }])), icons: undefined, colors: COLORS, patterns: PATTERNS, open: state.accounts.filter(a => views.has(a.id)).map(a => ({ id: a.id, loading: views.get(a.id).webContents.isLoading(), error: views.get(a.id).failed || '' })) });
+  const now = { ...state, bounds: undefined, version: app.getVersion(), update, dash, away, calm: calm(), accounts: state.accounts.map((a, i) => ({ ...a, label: label(a, i) })), services: Object.fromEntries(Object.entries(SERVICES).map(([k, v]) => [k, { name: v.name, code: v.code, icon: state.icons[k] || '' }])), icons: undefined, colors: COLORS, patterns: PATTERNS, open: state.accounts.filter(a => views.has(a.id)).map(a => ({ id: a.id, loading: views.get(a.id).webContents.isLoading(), error: views.get(a.id).failed || '' })), fanOpen, fan: spots() };
+  ui.webContents.send('state', now);
+  if (!fan.webContents.isDestroyed()) fan.webContents.send('state', now);
 }
 // When you switch accounts, the new page glides in from the right.
 let shift = 0, glide = null;
@@ -107,8 +111,10 @@ function slide() {
 }
 function layout() {
   if (!win || win.isDestroyed()) return;
-  const [w, h] = win.getContentSize(), side = state.narrow ? NARROW : Math.min(state.width, w - 320);
+  const [w, h] = win.getContentSize(), side = state.tuck ? THEMES[state.look.theme].inset : state.narrow ? NARROW : Math.min(state.width, w - 320);
   const { inset, radius } = THEMES[state.look.theme];
+  const f = spots();
+  fan.setBounds({ x: 0, y: TOP, width: f.width, height: f.height });
   ui.setBounds({ x: 0, y: 0, width: w, height: h });
   for (const [id, v] of views) {
     v.setBounds({ x: side + (id === state.active ? shift : 0), y: TOP, width: Math.max(0, w - side - inset), height: Math.max(0, h - TOP - inset) });
@@ -118,6 +124,7 @@ function layout() {
 }
 function go(id, url) {
   if (!acc(id)) return;
+  spring(false);
   const moved = state.active !== id || dash;
   state.active = id; dash = false;
   let v = views.get(id);
@@ -195,6 +202,7 @@ async function icon(id, urls) {
   }
 }
 function dashboard() {
+  spring(false);
   dash = !dash; layout(); push();
   if (dash) { for (const id of views.keys()) brief(id, 0); ui.webContents.focus(); } else if (state.active) go(state.active);
 }
@@ -206,11 +214,32 @@ function sleep(id) {
   v.webContents.close();
 }
 function reload() { const v = views.get(state.active); if (!v) return go(state.active); const u = v.webContents.getURL(); v.failed ? go(state.active, isWeb(u) ? u : home(state.active)) : v.webContents.reload(); }
-function toggle() { state.narrow = !state.narrow; save(); layout(); push(); }
+function toggle() { if (state.tuck) return tuck(); state.narrow = !state.narrow; save(); layout(); push(); }
+
+// Tucked away: the sidebar is gone and the accounts are a small pile in the title bar.
+// Point at the pile and they spring out over the page, in a see-through view of their own (fan.html).
+function tuck() { spring(false); state.tuck = !state.tuck && state.accounts.length > 0; save(); layout(); push(); }
+let watch = null, hiding = null;
+function spring(open, focus) {
+  if (!open === !fanOpen || (open && !state.tuck)) return;
+  fanOpen = !!open;
+  clearInterval(watch); clearTimeout(hiding);
+  if (!fanOpen) { hiding = setTimeout(() => fan.webContents.isDestroyed() || fan.setVisible(false), 260); push(); return; }
+  win.contentView.addChildView(fan); // adding it again brings it to the front
+  layout(); fan.setVisible(true); push();
+  if (focus) fan.webContents.focus();
+  // Close once the mouse has been in the fan and then left it for a moment.
+  let been = !focus, out = 0;
+  watch = setInterval(() => {
+    const p = screen.getCursorScreenPoint(), b = win.getContentBounds(), x = p.x - b.x, y = p.y - b.y;
+    const inside = x >= 0 && y >= 0 && (y < TOP ? x < 170 : Math.hypot(x - 30, y - 20) < spots().reach);
+    if (inside) { been = true; out = 0; } else if (been && ++out > 3) spring(false);
+  }, 100);
+}
 
 function handle(name, fn) {
-  // Only the app's own sidebar may call these, never a web page.
-  ipcMain.handle(name, (e, ...a) => { if (e.sender !== ui.webContents || e.senderFrame?.url !== UI) throw new Error('Not allowed'); return fn(...a); });
+  // Only the app's own sidebar and bubbles may call these, never a web page.
+  ipcMain.handle(name, (e, ...a) => { if (!(e.sender === ui.webContents && e.senderFrame?.url === UI) && !(e.sender === fan.webContents && e.senderFrame?.url === FAN)) throw new Error('Not allowed'); return fn(...a); });
 }
 handle('ready', () => push());
 handle('go', id => go(String(id)));
@@ -219,6 +248,8 @@ handle('dashboard', dashboard);
 handle('open', (id, url) => { if (mine(String(id), String(url))) go(String(id), String(url)); });
 handle('reload', reload);
 handle('toggle', toggle);
+handle('tuck', tuck);
+handle('fan', (open, focus) => spring(open, focus));
 handle('look', l => { state.look = cleanLook({ ...state.look, ...l }); buttons(); save(); layout(); push(); });
 handle('width', (w, done) => {
   const narrow = !(w >= SNAP), changed = narrow !== state.narrow || (!narrow && cleanWidth(w) !== state.width);
@@ -284,6 +315,8 @@ function menu() {
       ...Array.from({ length: 9 }, (_, i) => ({ label: `Account ${i + 1}`, accelerator: `CmdOrCtrl+${i + 1}`, click: () => state.accounts[i] && go(state.accounts[i].id) })),
       { type: 'separator' },
       { label: 'Dashboard', accelerator: 'CmdOrCtrl+0', click: dashboard },
+      { label: 'Tuck accounts away', accelerator: 'CmdOrCtrl+Shift+T', click: tuck },
+      { label: 'Show tucked accounts', accelerator: 'CmdOrCtrl+Shift+A', click: () => spring(!fanOpen, true) },
       { label: 'Narrow sidebar', accelerator: 'CmdOrCtrl+Shift+S', click: toggle },
       ...(mac ? [] : [{ type: 'separator' }, { role: 'quit' }])] },
     { role: 'editMenu' },
@@ -305,14 +338,19 @@ function create() {
   win = new BaseWindow({ width: b?.width || 1280, height: b?.height || 820, minWidth: 720, minHeight: 480, title: 'Account Desk', backgroundColor: '#141210', autoHideMenuBar: true, titleBarStyle: 'hidden', titleBarOverlay: overlay() });
   ui = new WebContentsView({ webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false } });
   win.contentView.addChildView(ui);
-  ui.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-  ui.webContents.on('will-navigate', e => e.preventDefault());
-  ui.webContents.loadURL(UI);
+  fan = new WebContentsView({ webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, transparent: true } });
+  fan.setBackgroundColor('#00000000'); fan.setVisible(false);
+  win.contentView.addChildView(fan);
+  for (const [v, url] of [[ui, UI], [fan, FAN]]) {
+    v.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    v.webContents.on('will-navigate', e => e.preventDefault());
+    v.webContents.loadURL(url);
+  }
   win.on('resize', layout);
-  win.on('blur', () => { away = true; push(); });
+  win.on('blur', () => { away = true; spring(false); push(); });
   win.on('focus', () => { away = false; push(); });
   win.on('close', () => { if (!win.isMaximized() && !win.isMinimized()) state.bounds = win.getBounds(); save(); });
-  win.on('closed', () => { clearInterval(glide); for (const v of views.values()) v.webContents.close(); views.clear(); ui.webContents.close(); win = null; });
+  win.on('closed', () => { clearInterval(glide); clearInterval(watch); clearTimeout(hiding); fan.webContents.close(); for (const v of views.values()) v.webContents.close(); views.clear(); ui.webContents.close(); win = null; });
   layout();
   if (state.active) go(state.active);
 }

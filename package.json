@@ -26,7 +26,10 @@
       "ui.css",
       "themes.css",
       "motion.css",
-      "ui.js"
+      "ui.js",
+      "fan.html",
+      "fan.css",
+      "fan.js"
     ],
     "win": {
       "target": [

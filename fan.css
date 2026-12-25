@@ -1,0 +1,19 @@
+/* The bubbles that spring out of the corner. This page is see-through and sits on top of the account page. */
+:root { --ink: #141210; --tag: #141210; --on: #fff; --shade: #14121066 }
+[data-theme=glass] { --tag: #fffffff2; --on: #141210; --shade: #ffffff8c } [data-theme=night] { --tag: #22222d; --on: #f4f1ea; --shade: #101017b3 } [data-theme=retro] { --tag: #000080; --shade: #00808080 }
+* { box-sizing: border-box } html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; font: 13px/1.2 "Segoe UI", system-ui, sans-serif }
+#shade { position: fixed; inset: 0; background: radial-gradient(circle at 30px -20px, var(--shade) 45%, #0000 calc(var(--reach) * 1px)); opacity: 0; transition: opacity .2s } .open #shade { opacity: 1 }
+.b { position: absolute; left: 0; top: 0; width: var(--d); height: var(--d); margin: calc(var(--d) / -2) 0 0 calc(var(--d) / -2); padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; will-change: transform }
+.f { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 50%; background: var(--a, #fff); color: #141210; border: 2.5px solid #141210; font-size: calc(var(--d) * .4); font-weight: 800; box-shadow: 0 5px 14px #1412104d; transition: scale .18s cubic-bezier(.3, 1.6, .5, 1) }
+[data-theme=glass] .f { border-color: #ffffffe6; background: radial-gradient(circle at 32% 24%, #fff, #fff0 46%), color-mix(in srgb, var(--a, #fff) 86%, #fff) } [data-theme=retro] .f { border-radius: 0 }
+.b:hover .f, .b:focus-visible .f { scale: 1.16 } .b:focus-visible { outline: 0 } .b:focus-visible .f { outline: 3px solid var(--tag); outline-offset: 3px }
+.b[aria-current] .f { box-shadow: 0 0 0 3px #fff, 0 0 0 6px #141210 }
+.f img { position: absolute; right: -5px; bottom: -3px; width: 21px; height: 21px; padding: 2px; border-radius: 7px; background: #fff; border: 1.5px solid #141210; object-fit: contain }
+.e { position: absolute; top: -7px; left: 50%; display: flex; gap: 1px; translate: -50% 0 } .e i { width: 17px; height: 17px; border-radius: 50%; background: #fff; border: 2px solid #141210; display: grid; place-items: center }
+.e i::after { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #141210; transform: translate(var(--ex, 0), var(--ey, 0)) }
+.n { position: absolute; top: calc(100% + 4px); left: 50%; translate: -50% 0; max-width: 88px; padding: 2px 7px 3px; border-radius: 9px; background: var(--tag); color: var(--on); font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+[data-theme=retro] .n { border-radius: 0 } .b:hover, .b:focus-visible { z-index: 2 } .b:hover .n { max-width: 180px; top: calc(100% + 9px) }
+.tool .n { display: none } .tool:hover .n, .tool:focus-visible .n { display: block } .tool .f { background: #fff }
+.r { position: absolute; inset: -9px; rotate: -90deg; overflow: visible; pointer-events: none } .r circle { fill: none; stroke: #141210; stroke-width: 5; stroke-dasharray: 100; stroke-dashoffset: 100; opacity: 0 }
+[data-theme=night] .r circle { stroke: #fff }
+.hold .r circle { opacity: 1; stroke-dashoffset: 0; transition: stroke-dashoffset .75s linear }
