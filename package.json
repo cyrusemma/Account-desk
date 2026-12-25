@@ -23,6 +23,8 @@
       "lib.js",
       "preload.js",
       "ui.html",
+      "ui.css",
+      "themes.css",
       "ui.js"
     ],
     "win": {

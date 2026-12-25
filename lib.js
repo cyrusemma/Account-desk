@@ -1,5 +1,13 @@
 const COLORS = ['#ffd23f', '#7cc6ff', '#ff8a70', '#c9a7ff', '#ff9fcb', '#8fe0c0', '#ffb15c', '#b9e35a', '#9db4ff', '#f3a8a8', '#8adbe6', '#d8d2c8'];
 const PATTERNS = ['plain', 'dots', 'stripes', 'grid', 'waves', 'rays'];
+// inset and radius are the gap around the Claude page and its rounded corners.
+const THEMES = {
+  bold: { inset: 0, radius: 0, symbol: '#141210' },
+  glass: { inset: 10, radius: 16, symbol: '#141210' },
+  night: { inset: 8, radius: 12, symbol: '#f4f1ea' },
+  retro: { inset: 4, radius: 0, symbol: '#141210' },
+};
+const cleanLook = l => ({ theme: Object.hasOwn(THEMES, l?.theme) ? l.theme : 'bold' });
 const parse = u => { try { return new URL(u); } catch { return null; } };
 const isWeb = u => parse(u)?.protocol === 'https:';
 function isClaude(u, home) {
@@ -53,4 +61,4 @@ function reorder(accounts, ids) {
   const want = [...new Set(Array.isArray(ids) ? ids : [])].map(id => accounts.find(a => a.id === id)).filter(Boolean);
   return [...want, ...accounts.filter(a => !want.includes(a))];
 }
-module.exports = { cleanBrief, mergeBrief, NARROW, SNAP, cleanWidth, reorder, PATTERNS, findWho, label, COLORS, isWeb, isClaude, cleanAccount };
+module.exports = { THEMES, cleanLook, cleanBrief, mergeBrief, NARROW, SNAP, cleanWidth, reorder, PATTERNS, findWho, label, COLORS, isWeb, isClaude, cleanAccount };

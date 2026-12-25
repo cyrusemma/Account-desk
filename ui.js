@@ -52,7 +52,8 @@ function arrange(li, id) {
 function draw() {
   const a = act(), o = Object.fromEntries(s.open.map(v => [v.id, v]));
   if ($('f').hidden) look(a || { color: '#d8d2c8' });
-  document.body.classList.toggle('narrow', s.narrow);
+  document.body.classList.toggle('narrow', s.narrow); document.body.dataset.theme = s.look.theme;
+  $('tn').textContent = s.dash ? 'Dashboard' : a?.label || 'Account Desk'; $('te').textContent = s.dash ? 'All accounts' : a?.note || a?.email || '';
   $('name').textContent = a?.label || 'No accounts';
   $('note').textContent = a ? a.email || 'Sign in on the right. The name fills in by itself.' : 'Press Add account to start.';
   $('ver').textContent = 'Version ' + s.version;
@@ -67,6 +68,9 @@ function draw() {
     b.append(k, t); b.setAttribute('aria-label', c.label); if (!s.dash && c.id === s.active) b.setAttribute('aria-current', 'true');
     b.onclick = () => desk.go(c.id); li.append(b); arrange(li, c.id); return li;
   }));
+  const on = $('list').querySelector('[aria-current]');
+  $('pill').hidden = !on;
+  if (on) { $('pill').style.transform = `translateY(${on.parentElement.offsetTop + $('list').offsetTop}px)`; $('pill').style.height = on.offsetHeight + 'px'; }
   if (focused) $('list').querySelector(`[data-id="${focused}"]`)?.focus();
   for (const i of ['edit', 'open', 'start', 'rel', 'slp']) $(i).disabled = !a;
   const v = a && o[a.id];
@@ -74,10 +78,18 @@ function draw() {
   dashboard();
   $('act').hidden = !a || (v && !v.error); $('act').textContent = v ? 'Try again' : 'Wake up';
 }
-function show(w) { $('home').style.display = w ? 'none' : 'contents'; $('f').hidden = w !== 'f'; $('l').hidden = w !== 'l'; if (s) look(w === 'f' ? { color, pattern, photo } : act() || { color: '#d8d2c8' }); }
+function show(w) { $('home').style.display = w ? 'none' : 'contents'; $('f').hidden = w !== 'f'; $('l').hidden = w !== 'l'; $('k').hidden = w !== 'k'; if (w === 'k') themes(); if (s) look(w === 'f' ? { color, pattern, photo } : act() || { color: '#d8d2c8' }); }
 function look(a) {
-  const b = document.body; b.style.setProperty('--c', a.color); b.dataset.p = a.photo ? 'photo' : a.pattern || 'plain';
+  const b = document.body; b.style.setProperty('--c', a.color); $('sky').dataset.p = a.photo ? 'photo' : a.pattern || 'plain';
   a.photo ? b.style.setProperty('--photo', `url("${a.photo}")`) : b.style.removeProperty('--photo');
+}
+const THEMES = { bold: ['Bold', 'Flat colour, strong and simple'], glass: ['Liquid glass', 'Frosted panels over flowing colour'], night: ['Night', 'Dark, with stars and a soft glow'], retro: ['Retro', 'Like a computer from the nineties'] };
+function themes() {
+  $('th').replaceChildren(...Object.entries(THEMES).map(([id, [name, about]]) => {
+    const b = el('button'), p = el('div', 'show'); p.dataset.t = id; b.type = 'button';
+    b.append(p, el('b', '', name), el('small', '', about)); b.setAttribute('aria-pressed', s.look.theme === id);
+    b.onclick = async () => { await desk.look({ theme: id }); themes(); $('th').children[Object.keys(THEMES).indexOf(id)].focus(); }; return b;
+  }));
 }
 function swatches() {
   // The sidebar previews each choice before it is saved.
@@ -88,6 +100,7 @@ function form(a) { editing = a.id || ''; $('ft').textContent = 'Edit account'; $
 $('edit').onclick = () => form(act()); $('add').onclick = () => { show(); desk.add(); };
 $('open').onclick = () => { $('who').textContent = act().label; $('u').value = ''; $('lerr').textContent = ''; show('l'); $('u').focus(); };
 $('start').onclick = () => desk.home(s.active); $('rel').onclick = () => desk.reload(); $('slp').onclick = () => desk.sleep(s.active);
+$('lk').onclick = () => show('k');
 $('dbtn').onclick = () => desk.dashboard();
 $('upd').onclick = () => { $('upd').disabled = true; desk.update(); };
 $('nar').onclick = () => desk.toggle(); $('act').onclick = () => act() && s.open.some(v => v.id === s.active) ? desk.reload() : desk.go(s.active);

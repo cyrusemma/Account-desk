@@ -1,0 +1,85 @@
+/* Layout and the parts every theme shares. Themes only change the variables and a few surfaces (themes.css). */
+:root { --ink: #141210; --on: #fff; --hover: #ffffff59; --line: #141210; --field: #fff; --r: 8px; --pad: 0px; --back: #141210; --top: 40px }
+* { box-sizing: border-box; min-width: 0 }
+html, body { height: 100% }
+body { margin: 0; font: 15px/1.4 "Segoe UI", system-ui, sans-serif; color: var(--ink); overflow: hidden; background: var(--c, #ffd23f) }
+button, input, textarea { font: inherit; color: inherit }
+button { cursor: pointer; border: 0; background: none; border-radius: var(--r) }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 1px }
+[hidden] { display: none !important }
+#sky { position: fixed; inset: 0; background: var(--c); transition: background .35s }
+#sky i { display: none }
+
+/* The title bar is ours: drag it to move the window. Windows draws its own buttons on the right. */
+#title { position: relative; height: var(--top); padding: 0 150px 0 18px; display: flex; align-items: center; gap: 9px; -webkit-app-region: drag; user-select: none; white-space: nowrap; overflow: hidden }
+#tn { font-weight: 750 } #te { font-size: 13px; opacity: .8; overflow: hidden; text-overflow: ellipsis }
+#desk { position: relative; display: flex; height: calc(100% - var(--top)) }
+
+aside { position: relative; flex: none; width: var(--w, 264px); height: 100%; display: flex; flex-direction: column; padding: 8px 12px 12px; isolation: isolate }
+h1 { font-size: 25px; line-height: 1.1; font-weight: 800; letter-spacing: -.02em; margin: 0 6px; overflow-wrap: anywhere }
+#note { margin: 5px 6px 14px; font-size: 14px; overflow-wrap: anywhere }
+#dbtn { display: flex; flex: none; align-items: center; gap: 10px; min-height: 44px; padding: 6px 12px; margin: 0 2px 8px; font-weight: 650; border: 2px solid var(--line) }
+#dbtn[aria-pressed=true] { background: var(--ink); color: var(--on) }
+#scroll { position: relative; flex: 1; overflow-y: auto; overflow-x: hidden }
+#list { position: relative; margin: 0; padding: 2px; list-style: none }
+#pill { position: absolute; left: 2px; right: 2px; top: 0; height: 54px; border-radius: var(--r); background: var(--ink) }
+#list button { width: 100%; display: flex; gap: 11px; align-items: center; text-align: left; padding: 8px; min-height: 54px }
+#list button:not([aria-current]):hover { background: var(--hover) }
+#list [aria-current] { color: var(--on) }
+#list li { position: relative }
+#list li.up::before, #list li.down::after { content: ""; position: absolute; left: 4px; right: 4px; height: 4px; border-radius: 2px; background: var(--ink); z-index: 1 }
+#list li.up::before { top: -2px } #list li.down::after { bottom: -2px } #list li.held { opacity: .4 }
+.i { flex: none; width: 36px; height: 36px; border-radius: 9px; background: var(--a); color: #141210; display: grid; place-items: center; font-weight: 800; font-size: 16px; border: 2px solid #141210 }
+.t { flex: 1 } .t b, .t span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis } .t span { font-size: 13px }
+#add, #upd { flex: none; font-weight: 650; min-height: 46px; margin-top: 10px }
+#add { background: var(--ink); color: var(--on); margin-bottom: 10px }
+#upd { background: var(--field); border: 2px solid var(--line) }
+.bar { display: flex; flex-wrap: wrap; gap: 4px; border-top: 2px solid var(--line); padding-top: 10px }
+.bar button, form button { min-height: 36px; padding: 4px 10px; font-weight: 650 }
+.bar button:hover { background: var(--hover) }
+#ver { font-size: 13px; margin: 6px 10px 0 }
+
+form { flex: 1; overflow-y: auto; padding: 0 6px } form h1 { margin: 0 0 14px }
+label { display: block; font-weight: 650; margin-bottom: 12px }
+input, textarea { display: block; width: 100%; margin-top: 4px; padding: 9px; border: 2px solid var(--line); border-radius: var(--r); background: var(--field); font-weight: 400 }
+#sw, #pt { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px }
+#sw button { width: 32px; height: 32px; min-height: 0; padding: 0; border: 2px solid #141210; background: var(--a) }
+#pt button { width: 48px; height: 36px; min-height: 0; padding: 0; border: 2px solid #141210; background-color: var(--k) }
+#sw [aria-pressed=true], #pt [aria-pressed=true] { box-shadow: 0 0 0 3px #fff, 0 0 0 5px #141210 }
+.cap { font-weight: 650; margin: 0 0 6px } form .file { border: 2px solid var(--line); margin-bottom: 12px }
+.pri { background: var(--ink); color: var(--on) } #err, #lerr { font-weight: 650; margin: 0 0 10px }
+#th { display: grid; gap: 10px; margin-bottom: 16px }
+#th button { padding: 0; text-align: left; border: 2px solid var(--line); overflow: hidden; background: var(--field) }
+#th button[aria-pressed=true] { outline: 3px solid var(--ink); outline-offset: 2px }
+#th .show { height: 58px; position: relative } #th b { display: block; padding: 7px 10px 0 } #th small { display: block; padding: 0 10px 8px; font-size: 13px; font-weight: 400 }
+
+#main { flex: 1; margin: 0 var(--pad) var(--pad) 0; background: var(--back); color: #fff; display: grid; place-content: center; text-align: center; padding: 30px }
+#main p { margin: 0 0 14px; font-size: 18px } #main button { background: #fff; color: #141210; padding: 10px 18px; font-weight: 650; justify-self: center }
+#dash { flex: 1; overflow-y: auto; background: var(--back); padding: 22px; display: grid; gap: 16px; align-content: start; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)) }
+.card { background-color: var(--a); color: #141210; border-radius: 14px; padding: 16px; display: flex; flex-direction: column }
+.card header { display: flex; gap: 11px; align-items: center; margin: -16px -16px 0; padding: 14px 16px; border-radius: 14px 14px 0 0; border-bottom: 2px solid #141210 }
+.card header .i { background: #141210; color: var(--a) } .card h2 { margin: 0; font-size: 20px; line-height: 1.15; overflow-wrap: anywhere }
+.card header p { margin: 1px 0 0; font-size: 13px; overflow-wrap: anywhere }
+.card .work { margin: 12px 0 0; font-weight: 650; overflow-wrap: anywhere } .card h3 { margin: 14px 0 2px; font-size: 14px }
+.card ul { list-style: none; margin: 0; padding: 0 }
+.card li button { display: block; text-align: left; padding: 8px; margin: 0 -8px; width: calc(100% + 16px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.card li button:hover { background: #ffffff66 } .card .none { margin: 14px 0 0 }
+.card footer { margin-top: auto; padding-top: 14px; display: flex; justify-content: space-between; align-items: center; font-size: 13px }
+.card footer button { background: #141210; color: #fff; padding: 9px 16px; font-size: 15px; font-weight: 650 }
+
+#grip { position: absolute; top: 0; right: 0; width: 8px; height: 100%; cursor: col-resize; touch-action: none }
+#grip:hover, #grip:focus-visible, #grip.on { background: #80808066; outline: 0 }
+
+.narrow aside { width: 64px; padding-inline: 4px } .narrow h1, .narrow #note, .narrow .t, .narrow .w { display: none }
+.narrow #list button { justify-content: center; padding: 6px } .narrow #dbtn { justify-content: center; padding: 6px }
+.narrow #add, .narrow #upd, .narrow .bar { margin-inline: 4px } .narrow #upd { font-size: 12px; padding: 2px }
+.narrow #add { font-size: 0 } .narrow #add::before { content: "+"; font-size: 24px }
+.narrow .bar button { width: 100%; padding: 4px 0; font-size: 13px }
+
+/* Each account's own background */
+[data-p=dots] { background-image: radial-gradient(#14121026 22%, #0000 24%); background-size: 18px 18px }
+[data-p=stripes] { background-image: repeating-linear-gradient(135deg, #14121017 0 10px, #0000 10px 24px) }
+[data-p=grid] { background-image: linear-gradient(#1412101f 1px, #0000 1px), linear-gradient(90deg, #1412101f 1px, #0000 1px); background-size: 20px 20px }
+[data-p=waves] { background-image: radial-gradient(circle at 50% 100%, #0000 30%, #1412101c 31% 42%, #0000 43%); background-size: 32px 18px }
+[data-p=rays] { background-image: repeating-conic-gradient(from 0deg at 0 0, #14121017 0 5deg, #0000 5deg 10deg) }
+#sky[data-p=photo] { background: linear-gradient(color-mix(in srgb, var(--c) 82%, #0000) 0 0), var(--photo) center/cover }

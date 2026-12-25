@@ -3,19 +3,19 @@ const { app, BaseWindow, WebContentsView, Menu, ipcMain, session, shell, dialog 
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
-const { isClaude, isWeb, cleanAccount: clean, cleanBrief, mergeBrief, findWho, label, reorder, cleanWidth, COLORS, PATTERNS, NARROW, SNAP } = require('./lib');
+const { isClaude, isWeb, cleanAccount: clean, cleanBrief, mergeBrief, cleanLook, THEMES, findWho, label, reorder, cleanWidth, COLORS, PATTERNS, NARROW, SNAP } = require('./lib');
 
 // HOME can only be overridden when running from source, for tests.
 const HOME = (!app.isPackaged && process.env.DESK_HOME) || 'https://claude.ai/';
 const cleanAccount = a => clean(a, HOME);
-const STRIP = 6;
+const TOP = 40; // our own title bar
 const UI = pathToFileURL(path.join(__dirname, 'ui.html')).href;
 const FILE = () => path.join(app.getPath('userData'), 'accounts.json');
 
 let win, ui, state, update = '', dash = false;
 const views = new Map(); // account id -> WebContentsView
 
-const first = () => ({ v: 2, accounts: [cleanAccount({ id: 'acc1' })], active: 'acc1', narrow: false, width: cleanWidth() });
+const first = () => ({ v: 2, accounts: [cleanAccount({ id: 'acc1' })], active: 'acc1', narrow: false, width: cleanWidth(), look: cleanLook() });
 const nameOf = id => { const i = state.accounts.findIndex(a => a.id === id); return i < 0 ? '' : label(state.accounts[i], i); };
 function load() {
   try {
@@ -24,7 +24,7 @@ function load() {
     // Version 1 began with four made-up names: keep only the ones that were opened, and let sign-in name them.
     if (!s.v) accounts = accounts.filter(a => fs.existsSync(path.join(app.getPath('userData'), 'Partitions', a.id))).map(a => ({ ...a, name: '' }));
     if (!accounts.length && !s.v) return first();
-    return { v: 2, accounts, active: accounts.some(a => a.id === s.active) ? s.active : accounts[0]?.id || '', narrow: !!s.narrow, width: cleanWidth(s.width), bounds: s.bounds };
+    return { v: 2, accounts, active: accounts.some(a => a.id === s.active) ? s.active : accounts[0]?.id || '', narrow: !!s.narrow, width: cleanWidth(s.width), look: cleanLook(s.look), bounds: s.bounds };
   } catch (e) {
     if (e.code !== 'ENOENT') try { fs.copyFileSync(FILE(), FILE() + '.damaged'); } catch {}
     return first();
@@ -88,9 +88,11 @@ function push() {
 function layout() {
   if (!win || win.isDestroyed()) return;
   const [w, h] = win.getContentSize(), side = state.narrow ? NARROW : Math.min(state.width, w - 320);
+  const { inset, radius } = THEMES[state.look.theme];
   ui.setBounds({ x: 0, y: 0, width: w, height: h });
   for (const [id, v] of views) {
-    v.setBounds({ x: side, y: STRIP, width: Math.max(0, w - side), height: Math.max(0, h - STRIP) });
+    v.setBounds({ x: side, y: TOP, width: Math.max(0, w - side - inset), height: Math.max(0, h - TOP - inset) });
+    v.setBorderRadius(radius);
     v.setVisible(!dash && id === state.active && !v.failed);
   }
 }
@@ -176,6 +178,7 @@ handle('dashboard', dashboard);
 handle('open', (id, url) => { if (isClaude(String(url), HOME)) go(String(id), String(url)); });
 handle('reload', reload);
 handle('toggle', toggle);
+handle('look', l => { state.look = cleanLook({ ...state.look, ...l }); buttons(); save(); layout(); push(); });
 handle('width', (w, done) => {
   const narrow = !(w >= SNAP), changed = narrow !== state.narrow || (!narrow && cleanWidth(w) !== state.width);
   state.narrow = narrow;
@@ -249,9 +252,13 @@ function menu() {
 }
 function zoom(d) { const w = views.get(state.active)?.webContents; if (w) w.setZoomLevel(Math.max(-3, Math.min(4, w.getZoomLevel() + d))); }
 
+// Windows draws minimise, maximise and close over our title bar, in a colour that suits the theme.
+const overlay = () => ({ color: '#00000000', symbolColor: THEMES[state.look.theme].symbol, height: TOP - 2 });
+function buttons() { try { win.setTitleBarOverlay(overlay()); } catch {} }
+
 function create() {
   const b = state.bounds;
-  win = new BaseWindow({ width: b?.width || 1280, height: b?.height || 820, minWidth: 720, minHeight: 480, title: 'Account Desk', backgroundColor: '#141210', autoHideMenuBar: true });
+  win = new BaseWindow({ width: b?.width || 1280, height: b?.height || 820, minWidth: 720, minHeight: 480, title: 'Account Desk', backgroundColor: '#141210', autoHideMenuBar: true, titleBarStyle: 'hidden', titleBarOverlay: overlay() });
   ui = new WebContentsView({ webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false } });
   win.contentView.addChildView(ui);
   ui.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
