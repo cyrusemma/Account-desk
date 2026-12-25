@@ -1,0 +1,47 @@
+# Runs when a version tag such as v1.2.0 is pushed.
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    env:
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - name: Check the tag matches the version
+        shell: bash
+        run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
+      - run: npm ci
+      - name: Test the app
+        run: |
+          npm i --no-save playwright@1.63.0
+          npm test
+      - name: Build the installer
+        run: |
+          npm ci
+          npm run pack
+      - name: Install it and check that it opens and stays open
+        shell: pwsh
+        run: |
+          Start-Process dist/Account-Desk-Setup.exe -ArgumentList '/S' -Wait
+          $exe = Get-ChildItem "$env:LOCALAPPDATA/Programs" -Recurse -Filter 'Account Desk.exe' | Select-Object -First 1
+          if (-not $exe) { throw 'The app was not installed' }
+          $p = Start-Process $exe.FullName -PassThru
+          Start-Sleep 12
+          if ($p.HasExited) { throw 'The app closed by itself' }
+          if (-not (Test-Path "$env:APPDATA/Account Desk/accounts.json")) { throw 'Accounts are not saved in the expected folder' }
+          $asar = npx --yes @electron/asar list (Join-Path $exe.DirectoryName 'resources/app.asar')
+          if (-not ($asar -match 'electron-updater')) { throw 'The updater is missing from the app' }
+          Stop-Process -Name 'Account Desk' -Force
+      - name: Publish the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/Account-Desk-Setup.exe dist/Account-Desk-Setup.exe.blockmap dist/latest.yml --title "Account Desk ${GITHUB_REF_NAME#v}" --generate-notes

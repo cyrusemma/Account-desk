@@ -5,7 +5,7 @@ const {_electron}=require('playwright'),http=require('http'),fs=require('fs');co
 const {isClaude}=require('../lib.js');
 for(const [u,x] of [['https://claude.ai/chat/1',1],['https://claude.ai.evil.com/',0],['https://evilclaude.ai/',0],['http://claude.ai/',0],['https://claude.ai@evil.com/',0],['javascript:1',0]])if(isClaude(u,'https://claude.ai/')!=!!x)throw Error('isClaude is wrong for '+u);
 const srv=http.createServer((q,r)=>{const c=q.headers.cookie||'';if(q.url.startsWith('/api/')){const w=c.match(/who=(\w+)/);if(!w||q.url!=='/api/bootstrap'){r.statusCode=403;return r.end('{}')}r.setHeader('content-type','application/json');return r.end(JSON.stringify({account:{email_address:w[1]+'@example.com',full_name:w[1]=='one'?'Person One':''}}))}const m=q.url.match(/login=(\w+)/);if(m)r.setHeader('set-cookie','who='+m[1]+'; Max-Age=99999');r.setHeader('content-type','text/html');r.end('<title>x</title><body style="font:30px sans-serif;padding:60px"><p id=w>cookie:['+c+']</p>test page, not Claude<script>document.title=typeof window.desk+typeof require</script>')}).listen(8123,async()=>{
-fs.rmSync(S+'ud',{recursive:true,force:true});
+fs.rmSync(S+'ud',{recursive:true,force:true,maxRetries:10,retryDelay:300});
 const start=()=>_electron.launch({executablePath:require('electron'),args:['--no-sandbox','--user-data-dir='+S+'ud',ROOT],env:{...process.env,DESK_HOME:'http://localhost:8123/'}});
 const find=async(a,f)=>{for(let i=0;i<50;i++){for(const w of a.windows())if(f(w.url()))return w;await new Promise(r=>setTimeout(r,100))}throw Error('nowin '+a.windows().map(w=>w.url()))};
 const views=a=>a.evaluate(({webContents})=>Promise.all(webContents.getAllWebContents().filter(w=>w.getURL().startsWith('http')).map(async w=>[await w.executeJavaScript('document.getElementById("w").textContent+document.title')])));
@@ -30,7 +30,7 @@ await a.close();a=await start();u=await find(a,x=>x.includes('ui.html'));await u
 for(const n of [0,1]){await u.locator('#list button').nth(n).click();await u.waitForTimeout(400)}assert.deepEqual((await views(a)).flat().sort(),['cookie:[who=one]undefinedundefined','cookie:[who=two]undefinedundefined']);console.log('ok   logins stay separate');
 await a.evaluate(({dialog})=>{dialog.showMessageBox=async()=>({response:1})});await u.click('#edit');await u.click('#del');await u.waitForTimeout(500);await list('removed:','Person One / one@example.com');
 await a.close();
-fs.rmSync(S+'ud',{recursive:true,force:true});fs.mkdirSync(S+'ud/Partitions/acc1',{recursive:true});fs.writeFileSync(S+'ud/accounts.json',JSON.stringify({accounts:['acc1','acc2'].map(id=>({id,name:'Old'})),active:'acc1'}));
+fs.rmSync(S+'ud',{recursive:true,force:true,maxRetries:10,retryDelay:300});fs.mkdirSync(S+'ud/Partitions/acc1',{recursive:true});fs.writeFileSync(S+'ud/accounts.json',JSON.stringify({accounts:['acc1','acc2'].map(id=>({id,name:'Old'})),active:'acc1'}));
 a=await start();u=await find(a,x=>x.includes('ui.html'));await u.waitForTimeout(800);await list('from v1:','My account / Not signed in yet');
 await a.close();srv.close();console.log('All checks passed');process.exit()});
 process.on('unhandledRejection',e=>{console.error(e);process.exit(1)});

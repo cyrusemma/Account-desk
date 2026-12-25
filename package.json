@@ -1,17 +1,47 @@
 {
   "name": "account-desk",
   "productName": "Account Desk",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "All your Claude accounts in one window, each with its own login",
   "private": true,
   "main": "main.js",
   "scripts": {
     "start": "electron .",
     "test": "node test/app.test.js",
-    "pack": "node pack.mjs"
+    "pack": "electron-builder --win --publish never"
   },
   "devDependencies": {
     "electron": "45.8.2",
-    "@electron/packager": "20.3.1"
+    "electron-builder": "^26.18.0"
+  },
+  "author": "Account Desk",
+  "build": {
+    "appId": "desk.account.app",
+    "productName": "Account Desk",
+    "files": [
+      "main.js",
+      "lib.js",
+      "preload.js",
+      "ui.html",
+      "ui.js"
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": "always",
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "Account-Desk-Setup.${ext}"
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "cyrusemma",
+      "repo": "account-desk",
+      "releaseType": "release"
+    }
   }
 }

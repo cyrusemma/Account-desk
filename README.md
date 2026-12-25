@@ -12,13 +12,18 @@ npm install
 npm start
 ```
 
-## Make the Windows app
+## Install it on Windows
 
-```bash
-npm run pack
-```
+Download `Account-Desk-Setup.exe` from the [latest release](https://github.com/cyrusemma/account-desk/releases/latest) and open it. It installs for your Windows user only, adds a desktop shortcut and starts the app.
 
-The finished app lands in `dist/`. Open `Account Desk.exe` inside it.
+Your accounts are kept in `%APPDATA%\Account Desk`, apart from the app itself, so installing a new version does not sign you out.
+
+## Release a new version
+
+1. Raise `version` in `package.json` and commit it.
+2. Push a tag with the same number, such as `v1.2.0`.
+
+GitHub then tests the app on a Windows computer, builds the installer, tries it, and publishes the release. The recipe is `.github/workflows/release.yml`.
 
 ## How it works
 
@@ -29,7 +34,8 @@ The finished app lands in `dist/`. Open `Account Desk.exe` inside it.
 | `preload.js` | The bridge: the only actions the sidebar may ask `main.js` to do |
 | `ui.html`, `ui.js` | The sidebar you see and click |
 | `test/` | Opens the real app against a fake website and checks it |
-| `pack.mjs` | Turns the code into a Windows app |
+| `build/icon.png` | The app icon |
+| `.github/workflows/release.yml` | Tests the app and builds the Windows installer on GitHub |
 
 One idea holds it together: every account gets its own Electron *session partition*, a separate set of cookies on your computer. That is why four logins can live side by side. The app never sees your passwords, and your account list stays on your computer.
 
@@ -53,4 +59,4 @@ git checkout main
 
 - Google may refuse sign-in inside apps like this. Use Claude's email sign-in, then **Paste link** for the link in the email.
 - Automatic names read claude.ai addresses that are not an official API. If they change, name accounts with **Edit**.
-- The Windows app is not code-signed, so Windows may warn the first time it opens.
+- The installer is not code-signed, so Windows may warn when you open it.
