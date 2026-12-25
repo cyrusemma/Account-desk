@@ -7,7 +7,7 @@ button, input, textarea { font: inherit; color: inherit }
 button { cursor: pointer; border: 0; background: none; border-radius: var(--r) }
 :focus-visible { outline: 3px solid var(--ink); outline-offset: 1px }
 [hidden] { display: none !important }
-#sky { position: fixed; inset: 0; background: var(--c); transition: background .35s }
+#sky { position: fixed; inset: 0; background-color: var(--c); transition: background-color .35s }
 #sky i { display: none }
 
 /* The title bar is ours: drag it to move the window. Windows draws its own buttons on the right. */

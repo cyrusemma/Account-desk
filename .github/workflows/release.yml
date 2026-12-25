@@ -57,6 +57,13 @@ jobs:
           Start-Sleep 12
           if ($p.HasExited) { throw 'The app closed by itself' }
           if (-not (Test-Path "$env:APPDATA/Account Desk/accounts.json")) { throw 'Accounts are not saved in the expected folder' }
+          # Ask Windows what is under the middle of our title bar: 2 means "caption", so it can be dragged.
+          Add-Type -Namespace W -Name U -MemberDefinition '[DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, int[] r); [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr h, uint m, IntPtr w, IntPtr l);'
+          $p.Refresh(); $r = New-Object 'int[]' 4; [void][W.U]::GetWindowRect($p.MainWindowHandle, $r)
+          $x = [int](($r[0] + $r[2]) / 2); $y = $r[1] + 20
+          $hit = [W.U]::SendMessage($p.MainWindowHandle, 0x84, [IntPtr]::Zero, [IntPtr](($y -shl 16) -bor ($x -band 0xffff)))
+          Write-Host "Title bar hit test: $hit"
+          if ([int]$hit -ne 2) { throw 'The title bar cannot be dragged' }
           $asar = npx --yes @electron/asar list (Join-Path $exe.DirectoryName 'resources/app.asar')
           if (-not ($asar -match 'electron-updater')) { throw 'The updater is missing from the app' }
           Stop-Process -Name 'Account Desk' -Force

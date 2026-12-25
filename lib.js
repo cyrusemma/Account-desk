@@ -7,7 +7,7 @@ const THEMES = {
   night: { inset: 8, radius: 12, symbol: '#f4f1ea' },
   retro: { inset: 4, radius: 0, symbol: '#141210' },
 };
-const cleanLook = l => ({ theme: Object.hasOwn(THEMES, l?.theme) ? l.theme : 'bold' });
+const cleanLook = l => ({ theme: Object.hasOwn(THEMES, l?.theme) ? l.theme : 'bold', motion: l?.motion !== false, buddy: l?.buddy !== false });
 const parse = u => { try { return new URL(u); } catch { return null; } };
 const isWeb = u => parse(u)?.protocol === 'https:';
 function isClaude(u, home) {

@@ -30,7 +30,10 @@ assert.match(cards[0],/Person One[\s\S]*Fix <b>bug[\s\S]*Plan for one/);assert.m
 await u.locator('.card').nth(1).getByText('Plan for two').click();await W(400);assert.equal(await u.innerText('#name'),'Herbert');assert.equal(await u.isVisible('#dash'),false);
 assert.ok(a.windows().some(w=>w.url().endsWith('/chat/aaaaaaaa')));console.log('ok   dashboard shows a brief for each account');
 await u.click('#lk');for(const n of [1,2,3]){await u.locator('#th button').nth(n).click();await W(150);assert.equal(await u.evaluate(()=>document.body.dataset.theme),['bold','glass','night','retro'][n])}
-await u.locator('#th button').nth(0).click();await W(150);await u.click('#k .x');console.log('ok   themes');
+await u.locator('#th button').nth(0).click();await W(150);await u.uncheck('#bu');await W(150);assert.equal(await u.locator('#walk').isHidden(),true);await u.check('#bu');await u.uncheck('#mo');await W(150);assert.equal(await u.evaluate(()=>document.body.classList.contains('motion')),false);await u.check('#mo');
+await u.click('#k .x');console.log('ok   themes');
+const px=()=>a.evaluate(({BaseWindow})=>BaseWindow.getAllWindows()[0].contentView.children.slice(1).filter(v=>v.getVisible()).map(v=>v.getBounds().x));
+await u.locator('#list button').nth(0).click();await W(700);assert.deepEqual(await px(),[264]);await u.locator('#list button').nth(1).click();await W(700);assert.deepEqual(await px(),[264]);console.log('ok   the page settles after gliding in');
 const names=()=>u.locator('#list b').allTextContents(),side=()=>u.evaluate(()=>document.querySelector('aside').offsetWidth);
 await u.locator('#list li').nth(1).dragTo(u.locator('#list li').nth(0),{targetPosition:{x:60,y:5}});await W(300);assert.deepEqual(await names(),['Herbert','Person One']);
 await u.locator('#list button').nth(0).focus();await u.keyboard.press('Alt+ArrowDown');await W(300);assert.deepEqual(await names(),['Person One','Herbert']);console.log('ok   accounts can be rearranged');

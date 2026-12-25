@@ -35,7 +35,8 @@ GitHub then tests the app on a Windows computer, builds the installer, tries it,
 | `main.js` | Runs the app: the window, one browser view per account, saving, safety rules |
 | `lib.js` | Small helpers with no window, such as checking that a link is really claude.ai |
 | `preload.js` | The bridge: the only actions the sidebar may ask `main.js` to do |
-| `ui.html`, `ui.js` | The sidebar you see and click |
+| `ui.html`, `ui.js` | The title bar, sidebar and dashboard you see and click |
+| `ui.css`, `themes.css`, `motion.css` | The shared layout, one block per theme, and everything that moves |
 | `test/` | Opens the real app against a fake website and checks it |
 | `build/icon.png` | The app icon |
 | `.github/workflows/release.yml` | Tests the app and builds the Windows installer on GitHub |

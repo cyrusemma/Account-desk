@@ -8,11 +8,12 @@ function dashboard() {
   $('dash').hidden = !s.dash; $('main').hidden = s.dash; $('dbtn').setAttribute('aria-pressed', s.dash);
   const now = s.dash ? JSON.stringify([s.accounts, Math.floor(Date.now() / 60000)]) : '';
   if (now === drawn) return;
+  const opening = !drawn;
   drawn = now;
   if (!s.dash) return;
-  $('dash').replaceChildren(...s.accounts.map(a => {
-    const card = el('article', 'card'), h = el('header'), t = el('div'), f = el('footer'), b = el('button', '', 'Open');
-    card.style.setProperty('--a', a.color); h.dataset.p = a.photo ? 'plain' : a.pattern;
+  $('dash').replaceChildren(...s.accounts.map((a, n) => {
+    const card = el('article', opening ? 'card in' : 'card'), h = el('header'), t = el('div'), f = el('footer'), b = el('button', '', 'Open');
+    card.style.setProperty('--a', a.color); card.style.animationDelay = n * 45 + 'ms'; h.dataset.p = a.photo ? 'plain' : a.pattern;
     t.append(el('h2', '', a.label), el('p', '', a.email || 'Not signed in yet')); h.append(el('span', 'i', a.badge || [...a.label][0].toUpperCase()), t); card.append(h);
     if (a.note) card.append(el('p', 'work', a.note));
     for (const [kind, title] of [['code', 'Claude Code'], ['chat', 'Recent chats'], ['project', 'Projects']]) {
@@ -49,10 +50,13 @@ function arrange(li, id) {
     if (t) move(id, t.id, down);
   };
 }
+let shown = '';
+const replay = (e, c) => { e.classList.remove(c); void e.getBoundingClientRect(); e.classList.add(c); };
 function draw() {
   const a = act(), o = Object.fromEntries(s.open.map(v => [v.id, v]));
   if ($('f').hidden) look(a || { color: '#d8d2c8' });
   document.body.classList.toggle('narrow', s.narrow); document.body.dataset.theme = s.look.theme;
+  document.body.classList.toggle('motion', s.look.motion && !s.calm); document.body.classList.toggle('away', s.away); $('walk').hidden = !s.look.buddy;
   $('tn').textContent = s.dash ? 'Dashboard' : a?.label || 'Account Desk'; $('te').textContent = s.dash ? 'All accounts' : a?.note || a?.email || '';
   $('name').textContent = a?.label || 'No accounts';
   $('note').textContent = a ? a.email || 'Sign in on the right. The name fills in by itself.' : 'Press Add account to start.';
@@ -71,6 +75,9 @@ function draw() {
   const on = $('list').querySelector('[aria-current]');
   $('pill').hidden = !on;
   if (on) { $('pill').style.transform = `translateY(${on.parentElement.offsetTop + $('list').offsetTop}px)`; $('pill').style.height = on.offsetHeight + 'px'; }
+  const view = s.dash ? 'dash' : s.active;
+  if (shown && shown !== view) { replay($('tn'), 'pop'); replay($('name'), 'pop'); replay($('buddy'), 'hop'); on?.querySelector('.i').classList.add('pop'); }
+  shown = view;
   if (focused) $('list').querySelector(`[data-id="${focused}"]`)?.focus();
   for (const i of ['edit', 'open', 'start', 'rel', 'slp']) $(i).disabled = !a;
   const v = a && o[a.id];
@@ -85,6 +92,7 @@ function look(a) {
 }
 const THEMES = { bold: ['Bold', 'Flat colour, strong and simple'], glass: ['Liquid glass', 'Frosted panels over flowing colour'], night: ['Night', 'Dark, with stars and a soft glow'], retro: ['Retro', 'Like a computer from the nineties'] };
 function themes() {
+  $('mo').checked = s.look.motion; $('bu').checked = s.look.buddy;
   $('th').replaceChildren(...Object.entries(THEMES).map(([id, [name, about]]) => {
     const b = el('button'), p = el('div', 'show'); p.dataset.t = id; b.type = 'button';
     b.append(p, el('b', '', name), el('small', '', about)); b.setAttribute('aria-pressed', s.look.theme === id);
@@ -100,6 +108,8 @@ function form(a) { editing = a.id || ''; $('ft').textContent = 'Edit account'; $
 $('edit').onclick = () => form(act()); $('add').onclick = () => { show(); desk.add(); };
 $('open').onclick = () => { $('who').textContent = act().label; $('u').value = ''; $('lerr').textContent = ''; show('l'); $('u').focus(); };
 $('start').onclick = () => desk.home(s.active); $('rel').onclick = () => desk.reload(); $('slp').onclick = () => desk.sleep(s.active);
+$('mo').onchange = () => desk.look({ motion: $('mo').checked }); $('bu').onchange = () => desk.look({ buddy: $('bu').checked });
+$('buddy').onclick = () => replay($('buddy'), 'hop'); $('buddy').onanimationend = e => { if (e.animationName === 'hop') $('buddy').classList.remove('hop'); };
 $('lk').onclick = () => show('k');
 $('dbtn').onclick = () => desk.dashboard();
 $('upd').onclick = () => { $('upd').disabled = true; desk.update(); };

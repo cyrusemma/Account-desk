@@ -1,0 +1,32 @@
+/* Everything that moves. Only position and opacity are animated, which is light work for the computer.
+   It all stops when Animations is off, when Windows asks for less motion, and when the window is in the background. */
+#walk { position: relative; flex: none; height: 28px; margin: 6px 6px -11px; overflow: visible; z-index: 1; pointer-events: none }
+#buddy { display: block; pointer-events: auto; cursor: pointer; overflow: visible }
+#buddy .body { fill: var(--c); stroke: #141210; stroke-width: 2 } #buddy .eyes { fill: #141210 }
+#buddy .smile, #buddy .legs { fill: none; stroke: #141210; stroke-width: 2; stroke-linecap: round }
+[data-theme=night] #buddy .body { stroke: #f4f1ea } [data-theme=night] #buddy .legs { stroke: #f4f1ea } [data-theme=glass] #buddy .body { fill: #ffffffc7 }
+.turn { width: 30px }
+.tick { display: flex; align-items: center; gap: 10px; min-height: 36px; margin: 0 } .tick input { width: 20px; height: 20px; margin: 0; accent-color: #141210 } [data-theme=night] .tick input { accent-color: var(--c) }
+.tick:last-of-type { margin-bottom: 14px }
+
+.motion #pill { transition: transform .32s cubic-bezier(.3, 1.35, .5, 1), background-color .3s }
+.motion #list [aria-current] .i.pop { animation: pop .38s cubic-bezier(.3, 1.5, .5, 1) }
+.motion #tn.pop, .motion #name.pop { animation: rise .3s ease-out }
+.motion .card.in { animation: rise .34s ease-out backwards }
+@keyframes pop { from { transform: scale(.7) rotate(-10deg) } }
+@keyframes rise { from { opacity: 0; transform: translateY(9px) } }
+
+.motion .run { animation: walk 44s linear infinite } .motion .turn { animation: turn 44s step-end infinite }
+.motion #buddy { animation: bob .5s ease-in-out infinite alternate } .motion #buddy .eyes { animation: blink 4.3s step-end infinite }
+.motion .legs path { animation: step .5s ease-in-out infinite alternate } .motion .legs path + path { animation-direction: alternate-reverse }
+.motion #buddy.hop { animation: hop .55s ease-out }
+@keyframes walk { 0%, 4% { transform: translateX(0) } 46%, 54% { transform: translateX(calc(100% - 30px)) } 96%, 100% { transform: translateX(0) } }
+@keyframes turn { 0% { transform: none } 51% { transform: scaleX(-1) } 98% { transform: none } }
+@keyframes bob { to { transform: translateY(-1.5px) } }
+@keyframes step { from { transform: translateX(-2px) } to { transform: translateX(2px) } }
+@keyframes blink { 0% { opacity: 1 } 96% { opacity: 0 } 98% { opacity: 1 } }
+@keyframes hop { 40% { transform: translateY(-18px) rotate(12deg) } }
+
+.motion[data-theme=glass] #sky i { animation: drift 38s ease-in-out infinite alternate } .motion[data-theme=glass] #sky i:nth-child(2) { animation-duration: 51s } .motion[data-theme=glass] #sky i:nth-child(3) { animation-duration: 45s; animation-direction: alternate-reverse }
+@keyframes drift { to { transform: translate(17vw, -15vh) scale(1.18) } }
+.away *, .away *::before { animation-play-state: paused !important }

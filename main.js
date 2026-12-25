@@ -1,5 +1,5 @@
 // Account Desk: one window, one isolated browser session per Claude account.
-const { app, BaseWindow, WebContentsView, Menu, ipcMain, session, shell, dialog } = require('electron');
+const { app, BaseWindow, WebContentsView, Menu, ipcMain, session, shell, dialog, systemPreferences } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
@@ -12,7 +12,7 @@ const TOP = 40; // our own title bar
 const UI = pathToFileURL(path.join(__dirname, 'ui.html')).href;
 const FILE = () => path.join(app.getPath('userData'), 'accounts.json');
 
-let win, ui, state, update = '', dash = false;
+let win, ui, state, update = '', dash = false, away = false;
 const views = new Map(); // account id -> WebContentsView
 
 const first = () => ({ v: 2, accounts: [cleanAccount({ id: 'acc1' })], active: 'acc1', narrow: false, width: cleanWidth(), look: cleanLook() });
@@ -81,9 +81,25 @@ function guard(wc, id) {
   });
 }
 
+// Windows has its own "show animations" setting, and it wins.
+const calm = () => { try { return systemPreferences.getAnimationSettings().prefersReducedMotion; } catch { return false; } };
 function push() {
   if (!ui || ui.webContents.isDestroyed()) return;
-  ui.webContents.send('state', { ...state, bounds: undefined, version: app.getVersion(), update, dash, accounts: state.accounts.map((a, i) => ({ ...a, label: label(a, i) })), colors: COLORS, patterns: PATTERNS, open: state.accounts.filter(a => views.has(a.id)).map(a => ({ id: a.id, loading: views.get(a.id).webContents.isLoading(), error: views.get(a.id).failed || '' })) });
+  ui.webContents.send('state', { ...state, bounds: undefined, version: app.getVersion(), update, dash, away, calm: calm(), accounts: state.accounts.map((a, i) => ({ ...a, label: label(a, i) })), colors: COLORS, patterns: PATTERNS, open: state.accounts.filter(a => views.has(a.id)).map(a => ({ id: a.id, loading: views.get(a.id).webContents.isLoading(), error: views.get(a.id).failed || '' })) });
+}
+// When you switch accounts, the new page glides in from the right.
+let shift = 0, glide = null;
+function slide() {
+  clearInterval(glide); shift = 0;
+  if (!state.look.motion || calm()) return;
+  const from = Date.now();
+  shift = 80;
+  glide = setInterval(() => {
+    const t = Math.min(1, (Date.now() - from) / 240);
+    shift = Math.round(80 * (1 - t) ** 3);
+    if (t === 1) clearInterval(glide);
+    layout();
+  }, 12);
 }
 function layout() {
   if (!win || win.isDestroyed()) return;
@@ -91,13 +107,14 @@ function layout() {
   const { inset, radius } = THEMES[state.look.theme];
   ui.setBounds({ x: 0, y: 0, width: w, height: h });
   for (const [id, v] of views) {
-    v.setBounds({ x: side, y: TOP, width: Math.max(0, w - side - inset), height: Math.max(0, h - TOP - inset) });
+    v.setBounds({ x: side + (id === state.active ? shift : 0), y: TOP, width: Math.max(0, w - side - inset), height: Math.max(0, h - TOP - inset) });
     v.setBorderRadius(radius);
     v.setVisible(!dash && id === state.active && !v.failed);
   }
 }
 function go(id, url) {
   if (!acc(id)) return;
+  const moved = state.active !== id || dash;
   state.active = id; dash = false;
   let v = views.get(id);
   if (!v) {
@@ -114,6 +131,7 @@ function go(id, url) {
     url ||= HOME;
   }
   if (url) { v.failed = ''; v.webContents.loadURL(url).catch(() => {}); }
+  if (moved) slide();
   save(); layout(); push();
   if (!v.failed) v.webContents.focus();
 }
@@ -265,8 +283,10 @@ function create() {
   ui.webContents.on('will-navigate', e => e.preventDefault());
   ui.webContents.loadURL(UI);
   win.on('resize', layout);
+  win.on('blur', () => { away = true; push(); });
+  win.on('focus', () => { away = false; push(); });
   win.on('close', () => { if (!win.isMaximized() && !win.isMinimized()) state.bounds = win.getBounds(); save(); });
-  win.on('closed', () => { for (const v of views.values()) v.webContents.close(); views.clear(); ui.webContents.close(); win = null; });
+  win.on('closed', () => { clearInterval(glide); for (const v of views.values()) v.webContents.close(); views.clear(); ui.webContents.close(); win = null; });
   layout();
   if (state.active) go(state.active);
 }
