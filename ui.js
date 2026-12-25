@@ -2,28 +2,42 @@ const $ = i => document.getElementById(i);
 let s = null, editing = null, color = '', pattern = 'plain', photo = '';
 const act = () => s.accounts.find(a => a.id === s.active);
 const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+// The service's own logo on a badge, once the app has seen it.
+const badge = a => {
+  const e = el('span', 'i', a.badge || [...a.label][0].toUpperCase()), v = s.services[a.service];
+  if (v.icon) { const g = el('img', 'm'); g.src = v.icon; g.alt = ''; e.append(g); }
+  return e;
+};
+// With more than one service, each gets its own section with a heading.
+const sections = () => new Set(s.accounts.map(a => a.service)).size > 1;
+const heading = (tag, service) => {
+  const v = s.services[service], h = el(tag, 'sec'); h.title = v.name;
+  if (v.icon) { const g = el('img'); g.src = v.icon; g.alt = ''; h.append(g); }
+  h.append(el('span', '', v.name)); return h;
+};
+const withSections = (tag, draw) => s.accounts.flatMap((a, i) => sections() && a.service !== s.accounts[i - 1]?.service ? [heading(tag, a.service), draw(a, i)] : [draw(a, i)]);
 const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }); };
 let drawn = '';
 function dashboard() {
   $('dash').hidden = !s.dash; $('main').hidden = s.dash; $('dbtn').setAttribute('aria-pressed', s.dash);
-  const now = s.dash ? JSON.stringify([s.accounts, Math.floor(Date.now() / 60000)]) : '';
+  const now = s.dash ? JSON.stringify([s.accounts, s.services, Math.floor(Date.now() / 60000)]) : '';
   if (now === drawn) return;
   const opening = !drawn;
   drawn = now;
   if (!s.dash) return;
-  $('dash').replaceChildren(...s.accounts.map((a, n) => {
+  $('dash').replaceChildren(...withSections('h2', (a, n) => {
     const card = el('article', opening ? 'card in' : 'card'), h = el('header'), t = el('div'), f = el('footer'), b = el('button', '', 'Open');
     card.style.setProperty('--a', a.color); card.style.animationDelay = n * 45 + 'ms'; h.dataset.p = a.photo ? 'plain' : a.pattern;
-    t.append(el('h2', '', a.label), el('p', '', a.email || 'Not signed in yet')); h.append(el('span', 'i', a.badge || [...a.label][0].toUpperCase()), t); card.append(h);
+    t.append(el('h2', '', a.label), el('p', '', `${s.services[a.service].name}, ${a.email || 'not signed in yet'}`)); h.append(badge(a), t); card.append(h);
     if (a.note) card.append(el('p', 'work', a.note));
-    for (const [kind, title] of [['code', 'Claude Code'], ['chat', 'Recent chats'], ['project', 'Projects']]) {
+    for (const [kind, title] of [['code', s.services[a.service].code], ['chat', 'Recent chats'], ['project', 'Projects']]) {
       const items = a.brief.items.filter(i => i.kind === kind);
       if (!items.length) continue;
       const ul = el('ul');
       ul.append(...items.map(i => { const li = el('li'), x = el('button', '', i.title); x.title = i.title; x.onclick = () => desk.open(a.id, i.url); li.append(x); return li; }));
       card.append(el('h3', '', title), ul);
     }
-    if (!a.brief.items.length) card.append(el('p', 'none', 'Open this account once and its recent chats will show here. For Claude Code sessions, visit its Code page.'));
+    if (!a.brief.items.length) card.append(el('p', 'none', 'Open this account once and its recent chats will show here. For ' + s.services[a.service].code + ' sessions, visit that page once.'));
     b.onclick = () => desk.go(a.id); b.setAttribute('aria-label', 'Open ' + a.label);
     f.append(el('span', '', a.brief.at ? 'Seen ' + ago(a.brief.at) : ''), b); card.append(f); return card;
   }));
@@ -35,19 +49,20 @@ const move = (id, target, after) => {
   if (at < 0) return;
   ids.splice(at + (after ? 1 : 0), 0, id); desk.order(ids);
 };
+const same = (x, y) => s.accounts.find(a => a.id === x)?.service === s.accounts.find(a => a.id === y)?.service; // accounts stay in their own section
 function arrange(li, id) {
   const clear = () => document.querySelectorAll('.up,.down').forEach(e => e.classList.remove('up', 'down'));
   const below = e => { const r = li.getBoundingClientRect(); return e.clientY > r.top + r.height / 2; };
   li.draggable = true;
   li.ondragstart = e => { held = id; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', ''); li.classList.add('held'); };
-  li.ondragover = e => { if (!held || held === id) return; e.preventDefault(); clear(); li.classList.add(below(e) ? 'down' : 'up'); };
+  li.ondragover = e => { if (!held || held === id || !same(held, id)) return; e.preventDefault(); clear(); li.classList.add(below(e) ? 'down' : 'up'); };
   li.ondrop = e => { e.preventDefault(); const h = held; held = ''; clear(); if (h && h !== id) move(h, id, below(e)); };
   li.ondragend = () => { held = ''; clear(); draw(); };
   li.onkeydown = e => {
     if (!e.altKey || !/^Arrow(Up|Down)$/.test(e.key)) return;
     e.preventDefault();
     const i = s.accounts.findIndex(a => a.id === id), down = e.key === 'ArrowDown', t = s.accounts[i + (down ? 1 : -1)];
-    if (t) move(id, t.id, down);
+    if (t && same(id, t.id)) move(id, t.id, down);
   };
 }
 let shown = '';
@@ -65,11 +80,11 @@ function draw() {
   $('nar').textContent = s.narrow ? 'Wide' : 'Icons';
   document.body.style.setProperty('--w', s.width + 'px');
   const focused = document.activeElement?.dataset?.id;
-  if (!held) $('list').replaceChildren(...s.accounts.map((c, i) => {
-    const li = el('li'), b = el('button'), t = el('span', 't'), k = el('span', 'i', c.badge || [...c.label][0].toUpperCase());
-    k.style.setProperty('--a', c.color); b.dataset.id = c.id; b.title = c.label + (i < 9 ? ` (Ctrl+${i + 1})` : '');
+  if (!held) $('list').replaceChildren(...withSections('li', (c, i) => {
+    const li = el('li'), b = el('button'), t = el('span', 't'), k = badge(c);
+    k.style.setProperty('--a', c.color); b.dataset.id = c.id; b.title = `${c.label}, ${s.services[c.service].name}` + (i < 9 ? ` (Ctrl+${i + 1})` : '');
     t.append(el('b', '', c.label), el('span', '', o[c.id]?.error ? 'Not loading' : o[c.id]?.loading ? 'Loading…' : c.note || c.email || 'Not signed in yet'));
-    b.append(k, t); b.setAttribute('aria-label', c.label); if (!s.dash && c.id === s.active) b.setAttribute('aria-current', 'true');
+    b.append(k, t); b.setAttribute('aria-label', `${c.label}, ${s.services[c.service].name}`); if (!s.dash && c.id === s.active) b.setAttribute('aria-current', 'true');
     b.onclick = () => desk.go(c.id); li.append(b); arrange(li, c.id); return li;
   }));
   const on = $('list').querySelector('[aria-current]');
@@ -85,7 +100,7 @@ function draw() {
   dashboard();
   $('act').hidden = !a || (v && !v.error); $('act').textContent = v ? 'Try again' : 'Wake up';
 }
-function show(w) { $('home').style.display = w ? 'none' : 'contents'; $('f').hidden = w !== 'f'; $('l').hidden = w !== 'l'; $('k').hidden = w !== 'k'; if (w === 'k') themes(); if (s) look(w === 'f' ? { color, pattern, photo } : act() || { color: '#d8d2c8' }); }
+function show(w) { $('home').style.display = w ? 'none' : 'contents'; $('f').hidden = w !== 'f'; $('l').hidden = w !== 'l'; $('k').hidden = w !== 'k'; $('s').hidden = w !== 's'; if (w === 'k') themes(); if (s) look(w === 'f' ? { color, pattern, photo } : act() || { color: '#d8d2c8' }); }
 function look(a) {
   const b = document.body; b.style.setProperty('--c', a.color); $('sky').dataset.p = a.photo ? 'photo' : a.pattern || 'plain';
   a.photo ? b.style.setProperty('--photo', `url("${a.photo}")`) : b.style.removeProperty('--photo');
@@ -105,7 +120,14 @@ function swatches() {
   $('pt').replaceChildren(...s.patterns.map(p => { const b = el('button'); b.type = 'button'; b.dataset.p = p; b.style.setProperty('--k', color); b.setAttribute('aria-label', p); b.setAttribute('aria-pressed', !photo && p === pattern); b.onclick = () => { pattern = p; photo = ''; swatches(); }; return b; }));
   $('sw').replaceChildren(...s.colors.map((c, i) => { const b = el('button'); b.type = 'button'; b.style.setProperty('--a', c); b.setAttribute('aria-label', ['Yellow', 'Blue', 'Coral', 'Lilac', 'Pink', 'Mint', 'Orange', 'Lime', 'Periwinkle', 'Rose', 'Aqua', 'Stone'][i]); b.setAttribute('aria-pressed', c === color); b.onclick = () => { color = c; swatches(); }; return b; })); }
 function form(a) { editing = a.id || ''; $('ft').textContent = 'Edit account'; $('n').value = a.name || ''; $('o').value = a.note || ''; $('b').value = a.badge || ''; ({ color, pattern, photo } = a); $('del').hidden = !a.id; $('err').textContent = ''; show('f'); swatches(); $('n').focus(); }
-$('edit').onclick = () => form(act()); $('add').onclick = () => { show(); desk.add(); };
+$('edit').onclick = () => form(act()); $('add').onclick = async () => {
+  if (s.narrow) await desk.toggle();
+  $('sv').replaceChildren(...Object.entries(s.services).map(([id, v]) => {
+    const b = el('button'), g = v.icon ? el('img') : el('span', '', v.name[0]); if (v.icon) { g.src = v.icon; g.alt = ''; }
+    b.type = 'button'; b.dataset.s = id; b.append(g, v.name); b.onclick = () => { show(); desk.add(id); }; return b;
+  }));
+  show('s'); $('sv').firstChild.focus();
+};
 $('open').onclick = () => { $('who').textContent = act().label; $('u').value = ''; $('lerr').textContent = ''; show('l'); $('u').focus(); };
 $('start').onclick = () => desk.home(s.active); $('rel').onclick = () => desk.reload(); $('slp').onclick = () => desk.sleep(s.active);
 $('mo').onchange = () => desk.look({ motion: $('mo').checked }); $('bu').onchange = () => desk.look({ buddy: $('bu').checked });
