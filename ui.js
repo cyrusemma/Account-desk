@@ -114,8 +114,18 @@ function draw() {
   $('act').hidden = !a || (v && !v.error); $('act').textContent = v ? 'Try again' : 'Wake up';
 }
 function show(w) { $('home').style.display = w ? 'none' : 'contents'; $('f').hidden = w !== 'f'; $('l').hidden = w !== 'l'; $('s').hidden = w !== 's'; if (s) look(w === 'f' ? { color, pattern, photo } : act() || { color: '#d8d2c8' }); }
+// Clear glass has no frost to read on, so the text turns white over a dark picture and black over a light one.
+let toned = '';
+function tone(photo) {
+  const clear = s?.look.theme === 'glass' && s.look.clear, want = clear && photo || '', set = d => { if (document.body.classList.toggle('dim', d) !== was) desk.dim(d); }, was = document.body.classList.contains('dim');
+  document.body.classList.toggle('clear', !!clear);
+  if (want === toned) return;
+  toned = want;
+  want ? brightness(want).then(v => { if (toned === want) set(v < .5); }, () => {}) : set(false);
+}
 function look(a) {
   const b = document.body; b.style.setProperty('--c', $('f').hidden && s?.look.tint || a.color); b.classList.toggle('pic', !!a.photo); $('pat').dataset.p = a.photo ? 'photo' : a.pattern || 'plain';
+  tone(a.photo);
   a.photo ? b.style.setProperty('--photo', `url("${a.photo}")`) : b.style.removeProperty('--photo');
 }
 const THEMES = { bold: ['Bold', 'Flat colour, strong and simple'], glass: ['Liquid glass', 'Frosted panels over flowing colour'], night: ['Night', 'Dark, with stars and a soft glow'], retro: ['Retro', 'Like a computer from the nineties'] };
@@ -130,6 +140,7 @@ let listed = '';
 function settings() {
   if (!$('th').firstChild) themes();
   [...$('th').children].forEach((b, i) => b.setAttribute('aria-pressed', s.look.theme === Object.keys(THEMES)[i]));
+  $('gl').hidden = s.look.theme !== 'glass'; $('frost').setAttribute('aria-pressed', !s.look.clear); $('clear').setAttribute('aria-pressed', s.look.clear);
   $('mo').checked = s.look.motion; $('bu').checked = s.look.buddy; $('re').checked = s.look.rest; $('rs').checked = s.look.resume; $('hi').checked = s.look.hints;
   for (const b of $('cs').children) b.setAttribute('aria-pressed', b.dataset.m === s.look.clips);
   for (const b of $('sm').children) { b.setAttribute('aria-pressed', b.dataset.m === s.look.swoosh); b.disabled = !s.look.motion; }
@@ -194,6 +205,7 @@ $('tuck').onclick = () => { show(); desk.side('tuck'); };
 $('lk').onclick = () => { show(); desk.settings(); }; $('setx').onclick = () => desk.settings();
 $('re').onchange = () => desk.look({ rest: $('re').checked }); $('rs').onchange = () => desk.look({ resume: $('rs').checked }); $('hi').onchange = () => desk.look({ hints: $('hi').checked });
 $('sm').onclick = e => { if (e.target.dataset.m) desk.look({ swoosh: e.target.dataset.m }); };
+$('frost').onclick = () => desk.look({ clear: false }); $('clear').onclick = () => desk.look({ clear: true });
 $('tacc').onclick = () => desk.look({ tint: '' }); $('tone').onclick = () => desk.look({ tint: s.look.tint || act()?.color || '#ffd23f' }); $('tint').onchange = () => desk.look({ tint: $('tint').value });
 document.querySelectorAll('[data-side]').forEach(b => b.onclick = () => desk.side(b.dataset.side));
 $('ck').onclick = async () => { $('chk').textContent = 'Checking…'; $('chk').textContent = await desk.check(); };

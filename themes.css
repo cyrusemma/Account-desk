@@ -59,7 +59,7 @@
 [data-theme=retro] #th button { padding: 0 }
 
 /* Your own background shows in every theme. */
-[data-theme=glass] #pat[data-p=photo] { background: linear-gradient(#ffffff2e 0 0), var(--photo) center/cover } [data-theme=glass].pic aside::before { background: linear-gradient(160deg, #ffffffc4, #ffffff94) }
+[data-theme=glass] #pat[data-p=photo] { background: linear-gradient(#ffffff61 0 0), var(--photo) center/cover } [data-theme=glass].pic aside::before { background: linear-gradient(160deg, #ffffffc4, #ffffff94) }
 [data-theme=night] #pat[data-p=photo] { background: linear-gradient(#101017bf 0 0), var(--photo) center/cover } [data-theme=night] #pat:not([data-p=photo]) { filter: invert(1); opacity: .35 }
 [data-theme=retro] #pat { bottom: auto; height: 40px }
 /* Settings and notes, per theme */
@@ -70,3 +70,15 @@
 [data-theme=retro] { --sheet: #c3c3c3; --tip: #ffffe1; --tipon: #141210 } [data-theme=retro] #help { border: 1px solid #141210; border-radius: 0 } [data-theme=retro] .seg [aria-pressed=true], [data-theme=retro] .bar .seg [aria-pressed=true] { background: #000080 !important; color: #fff !important }
 [data-theme=retro] :is(#lk, #setx, #ck, #al button) { background: #c3c3c3; color: #141210; border: 2px solid; border-color: #fff #404040 #404040 #fff } [data-theme=retro] .acts button { border-width: 1px }
 .tucked #set { margin-left: 0 }
+
+/* Clear glass: no frost and no wash of colour, so your picture shows through. A soft halo keeps the words readable. */
+.clear { --halo: 0 0 3px #fffc, 0 0 9px #fffc, 0 0 16px #fff9; --rimlight: #ffffffb3 } .clear.dim { --ink: #fff; --on: #141210; --hover: #ffffff2e; --line: #ffffff80; --field: #14121073; --halo: 0 1px 2px #000c, 0 0 8px #000a, 0 0 16px #0008; --rimlight: #ffffff73 }
+[data-theme=glass].clear #pat[data-p=photo] { background: var(--photo) center/cover }
+[data-theme=glass].clear #clips { isolation: isolate } [data-theme=glass].clear #clips::before { content: ""; position: absolute; z-index: -1; inset: 0 8px 10px 0; border-radius: 18px }
+[data-theme=glass].clear aside::before, [data-theme=glass].clear #main, [data-theme=glass].clear #clips::before { background: linear-gradient(150deg, #ffffff38, #ffffff0a 38%, #ffffff05 70%, #ffffff24); backdrop-filter: saturate(1.15); border: 1px solid var(--rimlight); box-shadow: inset 0 1px 1px #ffffffb3, inset 0 0 18px #ffffff1f, 0 10px 30px #1412102b }
+[data-theme=glass].clear :is(#title, aside, #main, #clips > :not(#cl)) { text-shadow: var(--halo) } [data-theme=glass].clear :is(.i, #add, #upd, .pri, #help, #list [aria-current], #dbtn[aria-pressed=true], .seg [aria-pressed=true], input, textarea, #sv button) { text-shadow: none }
+[data-theme=glass].clear :is(#title, .acts, .foot, #dbtn) svg { filter: drop-shadow(0 0 3px #fffc) } [data-theme=glass].clear.dim :is(#title, .acts, .foot, #dbtn) svg { filter: drop-shadow(0 1px 2px #000a) }
+[data-theme=glass].clear :is(#dbtn:not([aria-pressed=true]), .seg) { background: #ffffff1f } [data-theme=glass].clear :is(#te, #set small) { opacity: 1 }
+[data-theme=glass].clear.dim :is(#main, #dash .sec) { color: #fff } [data-theme=glass].clear #dash .sec { text-shadow: var(--halo) }
+[data-theme=glass].clear { --sheet: #ffffffa6 } [data-theme=glass].clear.dim { --sheet: #141210a6 } [data-theme=glass].clear #set { backdrop-filter: blur(9px) saturate(1.3); border-color: var(--rimlight) }
+[data-theme=glass].clear.dim .seg [aria-pressed=true], [data-theme=glass].clear.dim #lk[aria-pressed=true], [data-theme=glass].clear.dim #cb[aria-pressed=true] { background: #fff; color: #141210 }

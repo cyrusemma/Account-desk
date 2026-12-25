@@ -292,7 +292,7 @@ async function pasteClips(ids) {
   const v = views.get(state.active);
   if (!v || v.failed) return 'Copied. Open an account, then press Ctrl+V.';
   v.webContents.focus();
-  const ready = await v.webContents.executeJavaScriptInIsolatedWorld(7, [{ code: `(()=>{const ok=e=>e&&(e.isContentEditable||e.tagName==='TEXTAREA'||(e.tagName==='INPUT'&&/^(text|search)$/.test(e.type)));if(ok(document.activeElement))return true;const f=[...document.querySelectorAll('[contenteditable=true],textarea')].filter(e=>e.offsetParent&&e.getBoundingClientRect().height>10).pop();if(!f)return false;f.focus();return true})()` }]).catch(() => false);
+  const ready = await v.webContents.executeJavaScriptInIsolatedWorld(7, [{ code: `(()=>{const ok=e=>e&&(e.isContentEditable||e.tagName==='TEXTAREA'||(e.tagName==='INPUT'&&/^(text|search)$/.test(e.type)));if(ok(document.activeElement))return true;const f=[...document.querySelectorAll('[contenteditable=true],textarea')].filter(e=>e.getClientRects().length&&e.getBoundingClientRect().height>10).pop();if(!f)return false;f.focus();return true})()` }]).catch(() => false);
   if (!ready) return 'Copied. Click where you want it, then press Ctrl+V.';
   v.webContents.paste(); return '';
 }
@@ -358,6 +358,7 @@ handle('toggle', toggle);
 handle('tuck', tuck);
 handle('fan', (open, focus) => spring(open, focus));
 handle('look', l => { state.look = cleanLook({ ...state.look, ...l }); buttons(); save(); layout(); push(); });
+handle('dim', on => { dim = on === true; buttons(); });
 handle('width', (w, done) => {
   const narrow = !(w >= SNAP), changed = narrow !== state.narrow || (!narrow && cleanWidth(w) !== state.width);
   state.narrow = narrow;
@@ -440,7 +441,8 @@ function menu() {
 function zoom(d) { const w = views.get(state.active)?.webContents; if (w) w.setZoomLevel(Math.max(-3, Math.min(4, w.getZoomLevel() + d))); }
 
 // Windows draws minimise, maximise and close over our title bar, in a colour that suits the theme.
-const overlay = () => ({ color: '#00000000', symbolColor: THEMES[state.look.theme].symbol, height: TOP - 2 });
+let dim = false; // clear glass over a dark picture needs white window buttons
+const overlay = () => ({ color: '#00000000', symbolColor: dim ? '#ffffff' : THEMES[state.look.theme].symbol, height: TOP - 2 });
 function buttons() { try { win.setTitleBarOverlay(overlay()); } catch {} }
 
 function create() {
