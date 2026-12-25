@@ -1,7 +1,7 @@
 {
   "name": "account-desk",
   "productName": "Account Desk",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "All your Claude and ChatGPT accounts in one window, each with its own login",
   "private": true,
   "main": "main.js",
