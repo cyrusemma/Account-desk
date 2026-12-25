@@ -22,8 +22,7 @@ After that, the app updates itself: it downloads a new release in the background
 
 ## Release a new version
 
-1. Raise `version` in `package.json` and commit it.
-2. Push a tag with the same number, such as `v1.2.0`.
+Raise `version` in `package.json`, then commit and push to `main`.
 
 GitHub then tests the app on a Windows computer, builds the installer, tries it, and publishes the release. The recipe is `.github/workflows/release.yml`.
 

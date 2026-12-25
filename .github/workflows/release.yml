@@ -1,12 +1,29 @@
-# Runs when a version tag such as v1.2.0 is pushed.
+# Runs on every push to main. If package.json has a version that is not released yet, it releases it.
 name: Release
 on:
   push:
-    tags: ['v*']
+    branches: [main]
 permissions:
   contents: write
+concurrency:
+  group: release
 jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.v.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v$(node -p "require('./package.json').version")"
+          released=$(gh release list --limit 200 --json tagName --jq '.[].tagName')
+          if grep -qxF "$tag" <<<"$released"; then echo "$tag is already released"; else echo "tag=$tag" >>"$GITHUB_OUTPUT"; fi
   windows:
+    needs: check
+    if: needs.check.outputs.tag != ''
     runs-on: windows-latest
     timeout-minutes: 25
     env:
@@ -15,9 +32,6 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
-      - name: Check the tag matches the version
-        shell: bash
-        run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
       - run: npm ci
       - name: Test the app
         run: |
@@ -44,4 +58,5 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/Account-Desk-Setup.exe dist/Account-Desk-Setup.exe.blockmap dist/latest.yml --title "Account Desk ${GITHUB_REF_NAME#v}" --generate-notes
+          TAG: ${{ needs.check.outputs.tag }}
+        run: gh release create "$TAG" --target "$GITHUB_SHA" dist/Account-Desk-Setup.exe dist/Account-Desk-Setup.exe.blockmap dist/latest.yml --title "Account Desk ${TAG#v}" --generate-notes
