@@ -8,6 +8,14 @@ const badge = a => {
   if (v.icon) { const g = el('img', 'm'); g.src = v.icon; g.alt = ''; e.append(g); }
   return e;
 };
+// With more than one service, each gets its own section with a heading.
+const sections = () => new Set(s.accounts.map(a => a.service)).size > 1;
+const heading = (tag, service) => {
+  const v = s.services[service], h = el(tag, 'sec'); h.title = v.name;
+  if (v.icon) { const g = el('img'); g.src = v.icon; g.alt = ''; h.append(g); }
+  h.append(el('span', '', v.name)); return h;
+};
+const withSections = (tag, draw) => s.accounts.flatMap((a, i) => sections() && a.service !== s.accounts[i - 1]?.service ? [heading(tag, a.service), draw(a, i)] : [draw(a, i)]);
 const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }); };
 let drawn = '';
 function dashboard() {
@@ -17,7 +25,7 @@ function dashboard() {
   const opening = !drawn;
   drawn = now;
   if (!s.dash) return;
-  $('dash').replaceChildren(...s.accounts.map((a, n) => {
+  $('dash').replaceChildren(...withSections('h2', (a, n) => {
     const card = el('article', opening ? 'card in' : 'card'), h = el('header'), t = el('div'), f = el('footer'), b = el('button', '', 'Open');
     card.style.setProperty('--a', a.color); card.style.animationDelay = n * 45 + 'ms'; h.dataset.p = a.photo ? 'plain' : a.pattern;
     t.append(el('h2', '', a.label), el('p', '', `${s.services[a.service].name}, ${a.email || 'not signed in yet'}`)); h.append(badge(a), t); card.append(h);
@@ -41,19 +49,20 @@ const move = (id, target, after) => {
   if (at < 0) return;
   ids.splice(at + (after ? 1 : 0), 0, id); desk.order(ids);
 };
+const same = (x, y) => s.accounts.find(a => a.id === x)?.service === s.accounts.find(a => a.id === y)?.service; // accounts stay in their own section
 function arrange(li, id) {
   const clear = () => document.querySelectorAll('.up,.down').forEach(e => e.classList.remove('up', 'down'));
   const below = e => { const r = li.getBoundingClientRect(); return e.clientY > r.top + r.height / 2; };
   li.draggable = true;
   li.ondragstart = e => { held = id; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', ''); li.classList.add('held'); };
-  li.ondragover = e => { if (!held || held === id) return; e.preventDefault(); clear(); li.classList.add(below(e) ? 'down' : 'up'); };
+  li.ondragover = e => { if (!held || held === id || !same(held, id)) return; e.preventDefault(); clear(); li.classList.add(below(e) ? 'down' : 'up'); };
   li.ondrop = e => { e.preventDefault(); const h = held; held = ''; clear(); if (h && h !== id) move(h, id, below(e)); };
   li.ondragend = () => { held = ''; clear(); draw(); };
   li.onkeydown = e => {
     if (!e.altKey || !/^Arrow(Up|Down)$/.test(e.key)) return;
     e.preventDefault();
     const i = s.accounts.findIndex(a => a.id === id), down = e.key === 'ArrowDown', t = s.accounts[i + (down ? 1 : -1)];
-    if (t) move(id, t.id, down);
+    if (t && same(id, t.id)) move(id, t.id, down);
   };
 }
 let shown = '';
@@ -71,7 +80,7 @@ function draw() {
   $('nar').textContent = s.narrow ? 'Wide' : 'Icons';
   document.body.style.setProperty('--w', s.width + 'px');
   const focused = document.activeElement?.dataset?.id;
-  if (!held) $('list').replaceChildren(...s.accounts.map((c, i) => {
+  if (!held) $('list').replaceChildren(...withSections('li', (c, i) => {
     const li = el('li'), b = el('button'), t = el('span', 't'), k = badge(c);
     k.style.setProperty('--a', c.color); b.dataset.id = c.id; b.title = `${c.label}, ${s.services[c.service].name}` + (i < 9 ? ` (Ctrl+${i + 1})` : '');
     t.append(el('b', '', c.label), el('span', '', o[c.id]?.error ? 'Not loading' : o[c.id]?.loading ? 'Loading…' : c.note || c.email || 'Not signed in yet'));

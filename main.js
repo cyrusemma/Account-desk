@@ -3,7 +3,7 @@ const { app, BaseWindow, WebContentsView, Menu, ipcMain, session, shell, dialog,
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
-const { SERVICES, belongs, cleanIcon, isWeb, cleanAccount: clean, cleanBrief, mergeBrief, cleanLook, THEMES, findWho, label, reorder, cleanWidth, COLORS, PATTERNS, NARROW, SNAP } = require('./lib');
+const { SERVICES, belongs, cleanIcon, isWeb, cleanAccount: clean, cleanBrief, mergeBrief, cleanLook, THEMES, findWho, label, reorder, grouped, cleanWidth, COLORS, PATTERNS, NARROW, SNAP } = require('./lib');
 
 // These can only be overridden when running from source, for tests.
 const fake = v => !app.isPackaged && process.env[v];
@@ -27,6 +27,7 @@ function load() {
     // Version 1 began with four made-up names: keep only the ones that were opened, and let sign-in name them.
     if (!s.v) accounts = accounts.filter(a => fs.existsSync(path.join(app.getPath('userData'), 'Partitions', a.id))).map(a => ({ ...a, name: '' }));
     if (!accounts.length && !s.v) return first();
+    accounts = grouped(accounts);
     return { v: 2, accounts, active: accounts.some(a => a.id === s.active) ? s.active : accounts[0]?.id || '', narrow: !!s.narrow, width: cleanWidth(s.width), look: cleanLook(s.look), icons: Object.fromEntries(Object.keys(SERVICES).map(k => [k, cleanIcon(s.icons?.[k])])), bounds: s.bounds };
   } catch (e) {
     if (e.code !== 'ENOENT') try { fs.copyFileSync(FILE(), FILE() + '.damaged'); } catch {}
@@ -244,7 +245,7 @@ handle('save', a => {
 handle('add', service => {
   if (!Object.hasOwn(SERVICES, service)) return;
   const used = state.accounts.map(a => a.color), c = cleanAccount({ service, id: 'acc' + Date.now().toString(36), color: COLORS.find(x => !used.includes(x)) || COLORS[state.accounts.length % COLORS.length] });
-  state.accounts.push(c); go(c.id);
+  state.accounts = grouped([...state.accounts, c]); go(c.id);
 });
 handle('remove', async id => {
   const a = acc(String(id));

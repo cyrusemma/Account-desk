@@ -75,6 +75,8 @@ const cleanWidth = w => Number.isFinite(w) && w >= SNAP ? Math.min(MAX, Math.rou
 // Applies a new order, ignoring unknown ids and keeping any account that was left out.
 function reorder(accounts, ids) {
   const want = [...new Set(Array.isArray(ids) ? ids : [])].map(id => accounts.find(a => a.id === id)).filter(Boolean);
-  return [...want, ...accounts.filter(a => !want.includes(a))];
+  return grouped([...want, ...accounts.filter(a => !want.includes(a))]);
 }
-module.exports = { THEMES, cleanLook, cleanBrief, mergeBrief, NARROW, SNAP, cleanWidth, reorder, PATTERNS, findWho, label, COLORS, isWeb, SERVICES, belongs, cleanIcon, cleanAccount };
+// Accounts are kept in sections, in the order the services are listed above.
+function grouped(accounts) { return Object.keys(SERVICES).flatMap(k => accounts.filter(a => a.service === k)); }
+module.exports = { THEMES, cleanLook, cleanBrief, mergeBrief, NARROW, SNAP, cleanWidth, reorder, grouped, PATTERNS, findWho, label, COLORS, isWeb, SERVICES, belongs, cleanIcon, cleanAccount };

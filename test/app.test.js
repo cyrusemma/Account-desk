@@ -46,7 +46,10 @@ const pull=async x=>{const w=await side();await u.mouse.move(w-3,300);await u.mo
 await pull(350);assert.equal(await side(),350);await pull(70);assert.equal(await side(),64);await pull(300);assert.equal(await side(),300);
 await u.locator('#grip').dblclick();await W(200);assert.equal(await side(),64);await u.click('#nar');await W(200);assert.equal(await side(),300);console.log('ok   sidebar can be pulled');
 await u.click('#add');await u.click('[data-s=chatgpt]');await W(4600);assert.deepEqual((await names()),['Person One','Herbert','Person Three']);
-assert.equal(await u.locator('#list li').nth(2).locator('img.m').count(),1);assert.equal(await u.locator('#list li').nth(0).locator('img.m').count(),0);
+assert.equal(await u.locator('#list li:has(button)').nth(2).locator('img.m').count(),1);assert.equal(await u.locator('#list li:has(button)').nth(0).locator('img.m').count(),0);
+assert.deepEqual(await u.locator('#list .sec').allInnerTexts(),['Claude','ChatGPT']);
+await u.click('#add');await u.click('[data-s=claude]');await W(500);assert.deepEqual(await names(),['Person One','Herbert','New account','Person Three']);await u.locator('#list button').nth(2).focus();await u.keyboard.press('Alt+ArrowDown');await W(200);assert.deepEqual(await names(),['Person One','Herbert','New account','Person Three']);
+await a.evaluate(({dialog})=>{dialog.showMessageBox=async()=>({response:1})});await u.click('#edit');await u.click('#del');await W(500);await u.locator('#list button').nth(2).click();await W(300);
 await link('https://claude.ai/chat/12345678');assert.match(await u.innerText('#lerr'),/not a chatgpt.com link/);await u.click('#l .x');
 await u.click('#dbtn');await W(500);assert.match(await u.locator('.card').nth(2).innerText(),/ChatGPT, three@example.com[\s\S]*Trip ideas/);
 assert.doesNotMatch(fs.readFileSync(S+'ud/accounts.json','utf8'),/SECRET/);await a.evaluate(({dialog})=>{dialog.showMessageBox=async()=>({response:1})});await u.click('#dbtn');await W(400);await u.click('#edit');await u.click('#del');await W(500);

@@ -89,3 +89,10 @@ input, textarea { display: block; width: 100%; margin-top: 4px; padding: 9px; bo
 #sv { display: grid; gap: 10px; margin-bottom: 14px } #sv button { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 14px; font-size: 17px; border: 2px solid var(--line); background: var(--field) }
 #sv img, #sv span { width: 26px; height: 26px; border-radius: 6px; object-fit: contain; background: #fff } #sv span { display: grid; place-items: center; font-size: 14px; color: #141210 }
 .card header .m { border-color: #fff } .card header div { flex: 1 }
+
+/* Section headings, one per service */
+.sec { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 14px; font-weight: 750 } .sec img { width: 18px; height: 18px; border-radius: 5px; object-fit: contain; background: #fff }
+#list .sec { padding: 12px 8px 5px } #list .sec:first-child { padding-top: 4px } #list .sec::after { content: ""; flex: 1; height: 2px; background: var(--line); opacity: .5 }
+#dash .sec { grid-column: 1 / -1; font-size: 20px; color: #fff; padding-top: 4px } #dash .sec img { width: 24px; height: 24px }
+[data-theme=glass] #dash .sec { color: #141210 }
+.narrow #list .sec { justify-content: center; padding: 10px 6px 4px } .narrow #list .sec span { display: none } .narrow #list .sec::after { min-width: 6px }
