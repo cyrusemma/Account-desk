@@ -21,6 +21,10 @@
     "files": [
       "main.js",
       "lib.js",
+      "talk.js",
+      "talkpage.js",
+      "talk.css",
+      "THIRD-PARTY.md",
       "preload.js",
       "ui.html",
       "ui.css",

@@ -58,7 +58,7 @@ function draw() {
   if (s.tuck) $('nest').replaceChildren(...[...s.accounts].sort((x, y) => (y.id === s.active) - (x.id === s.active)).slice(0, 5).map(c => { const i = el('i', '', c.badge || [...c.label][0].toUpperCase()); i.style.setProperty('--a', c.color); return i; }));
   document.body.classList.toggle('narrow', s.narrow); document.body.dataset.theme = s.look.theme;
   document.body.classList.toggle('motion', s.look.motion && !s.calm); document.body.classList.toggle('away', s.away); $('walk').hidden = !s.look.buddy;
-  $('tn').textContent = s.set ? 'Settings' : s.dash ? 'Dashboard' : a?.label || 'Account Desk'; $('te').textContent = s.set ? 'Saved as you change them' : s.dash ? 'All accounts' : told || (a ? now(a) : '');
+  $('tn').textContent = s.set ? 'Settings' : s.dash ? 'Dashboard' : s.talking ? 'Talk' : a?.label || 'Account Desk'; $('te').textContent = s.set ? 'Saved as you change them' : s.dash || s.talking ? 'All accounts' : told || (a ? now(a) : '');
   $('nest').dataset.live = s.accounts.some(c => s.live[c.id]?.done) ? 'done' : s.accounts.some(c => s.live[c.id]?.busy) ? 'busy' : '';
   $('name').textContent = a?.label || 'No accounts';
   $('note').textContent = a ? a.email || (a.service === 'other' ? where(a) : 'Sign in on the right. The name fills in by itself.') : 'Press Add account to start.';
@@ -73,13 +73,13 @@ function draw() {
     const li = el('li'), b = el('button'), t = el('span', 't'), k = badge(c);
     k.style.setProperty('--a', c.color); b.dataset.id = c.id; b.title = `${c.label}, ${c.kind}` + (i < 9 ? ` (Ctrl+${i + 1})` : '');
     t.append(el('b', '', c.label), el('span', '', now(c)));
-    b.append(k, t); b.setAttribute('aria-label', `${c.label}, ${c.kind}`); if (!s.dash && !s.set && c.id === s.active) b.setAttribute('aria-current', 'true');
+    b.append(k, t); b.setAttribute('aria-label', `${c.label}, ${c.kind}`); if (!s.dash && !s.set && !s.talking && c.id === s.active) b.setAttribute('aria-current', 'true');
     b.onclick = () => desk.go(c.id); b.oncontextmenu = e => { e.preventDefault(); manage(c.id); }; li.append(b); arrange(li, c.id); return li;
   }));
   const on = $('list').querySelector('[aria-current]');
   $('pill').hidden = !on;
   if (on) { $('pill').style.transform = `translateY(${on.parentElement.offsetTop + $('list').offsetTop}px)`; $('pill').style.height = on.offsetHeight + 'px'; }
-  const view = s.dash ? 'dash' : s.set ? 'set' : s.active;
+  const view = s.dash ? 'dash' : s.set ? 'set' : s.talking ? 'talk' : s.active;
   if (shown && shown !== view) { replay($('tn'), 'pop'); replay($('name'), 'pop'); replay($('buddy'), 'hop'); on?.querySelector('.i').classList.add('pop'); }
   if (shown !== view) on?.scrollIntoView({ block: 'nearest' });
   edges();
@@ -88,7 +88,7 @@ function draw() {
   for (const i of ['open', 'start', 'rel', 'slp']) $(i).disabled = !a;
   const v = a && o[a.id];
   $('msg').textContent = !a ? 'Add an account to begin.' : !v ? `${a.label} is asleep to save memory.` : v.error ? `${a.label} did not load: ${v.error}` : 'Opening…';
-  dashboard();
+  dashboard(); talkPage();
   $('act').hidden = !a || (v && !v.error); $('act').textContent = v ? 'Try again' : 'Wake up';
 }
 function show(w) { $('home').style.display = w ? 'none' : 'contents'; $('l').hidden = w !== 'l'; $('s').hidden = w !== 's'; if (s && !editing) look(act() || { color: '#d8d2c8' }); }
@@ -266,5 +266,5 @@ grip.onpointerup = grip.onpointercancel = e => { if (!pulling) return; pulling =
 grip.ondblclick = () => desk.toggle();
 grip.onkeydown = e => { if (e.key === 'ArrowLeft') desk.width((s.narrow ? 0 : s.width) - 20, true); if (e.key === 'ArrowRight') desk.width(s.narrow ? 200 : s.width + 20, true); };
 desk.onState(n => { const nar = n.narrow && !s?.narrow; if (s && n.active !== s.active) show(); s = n; if (editing && (!s.set || !s.accounts.some(a => a.id === editing))) unform(); if (nar || n.tuck) show(); draw(); });
-setupDash();
+setupDash(); setupTalk();
 desk.ready();

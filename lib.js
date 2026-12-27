@@ -26,22 +26,25 @@ const isWeb = u => parse(u)?.protocol === 'https:';
 // Everything the app knows about a service lives here. To add another one, add a block.
 // links: which side menu links are chats, coding sessions and projects, for the dashboard.
 // live: how to spot the messages in an open chat (said) and which of them are yours (mine), for the line under each account.
+// busy: the site's own sign that it is writing. out: what only shows when nobody is signed in. WALL: security checks, on any site.
+// Several of these come from multi-ai-chat-desktop (see THIRD-PARTY.md).
 // who: the site's own addresses that say who is signed in. They are not official APIs and may change.
+const WALL = '#challenge-running,#challenge-stage,#cf-challenge-running,form#challenge-form,.h-captcha,iframe[src*="hcaptcha.com"],iframe[src*="challenges.cloudflare.com"]';
 const SERVICES = {
   claude: {
     name: 'Claude', home: 'https://claude.ai/', host: 'claude.ai', code: 'Claude Code', who: ['/api/account', '/api/bootstrap'],
-    live: { said: '[data-testid="user-message"],.font-claude-response,.font-claude-message', mine: '[data-testid="user-message"]', busy: '[data-is-streaming="true"]' },
+    live: { said: '[data-testid="user-message"],[data-testid="assistant-message"] [data-transcript-engine-root],[data-cds="AssistantMessage"] [data-perf-reply-text],.font-claude-response,.font-claude-message', mine: '[data-testid="user-message"]', busy: '[data-is-streaming="true"]', out: 'input[type="email"],input[autocomplete="email"]' },
     links: { chat: /^\/chat\/[\w-]{6,}\/?$/, code: /^\/code\/[\w-]{6,}\/?$/, project: /^\/project\/[\w-]{6,}\/?$/ },
   },
   chatgpt: {
     name: 'ChatGPT', home: 'https://chatgpt.com/', host: 'chatgpt.com', code: 'Codex', who: ['/api/auth/session'],
-    live: { said: '[data-message-author-role=user],[data-message-author-role=assistant]', mine: '[data-message-author-role=user]', busy: '[data-testid="stop-button"]' },
+    live: { said: '[data-message-author-role=user],[data-message-author-role=assistant]', mine: '[data-message-author-role=user]', busy: '[data-testid="stop-button"],[data-testid="composer-stop-button"]', out: '[data-testid="login-button"],[data-testid="signup-button"],[data-testid="login-form"]' },
     links: { chat: /^(\/g\/[\w-]+)?\/c\/[\w-]{6,}\/?$/, code: /^\/codex\/tasks\/[\w-]{6,}\/?$/, project: /^\/g\/g-p-[\w-]+(\/project)?\/?$/ },
   },
   gemini: {
     // Gemini has no address that says who is signed in, so the name comes from the label on the profile picture.
     name: 'Gemini', home: 'https://gemini.google.com/app', host: 'gemini.google.com', code: '', who: [], face: 'a[aria-label*="@"],button[aria-label*="@"]',
-    live: { said: 'user-query,message-content', mine: 'user-query', busy: '' },
+    live: { said: 'user-query,message-content', mine: 'user-query', busy: 'message-content [aria-busy="true"],.response-streaming,[data-test-id="response-loading"],mat-icon[fonticon="stop"]', out: 'a[href*="accounts.google.com/ServiceLogin"]' },
     menu: 'bard-sidenav a[href],conversations-list a[href],[role=navigation] a[href]',
     links: { chat: /^\/(u\/\d+\/)?(app|gem\/[\w-]+)\/[0-9a-f]{8,}\/?$/, code: /^$/, project: /^\/(u\/\d+\/)?gem\/[\w-]{4,}\/?$/ },
   },
@@ -152,4 +155,4 @@ function nextLive(old, now, watching) {
   const same = was.url === url || !/[\w-]{8,}\/?$/.test(was.url);
   return { busy: false, done: !watching && (was.done || (was.busy && same)), quiet: 0, text, mine: !!now.mine, url };
 }
-module.exports = { nextLive, cleanClips, tidyTitle, PANEL, readable, hostOf, cleanSite, cleanLast, fanSpots, THEMES, cleanLook, cleanBrief, mergeBrief, NARROW, SNAP, cleanWidth, reorder, grouped, PATTERNS, findWho, label, COLORS, isWeb, SERVICES, belongs, cleanIcon, cleanAccount };
+module.exports = { WALL, nextLive, cleanClips, tidyTitle, PANEL, readable, hostOf, cleanSite, cleanLast, fanSpots, THEMES, cleanLook, cleanBrief, mergeBrief, NARROW, SNAP, cleanWidth, reorder, grouped, PATTERNS, findWho, label, COLORS, isWeb, SERVICES, belongs, cleanIcon, cleanAccount };

@@ -3,7 +3,9 @@ const { app, BaseWindow, WebContentsView, Menu, ipcMain, session, shell, dialog,
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
-const { nextLive, cleanClips, tidyTitle, PANEL, hostOf, cleanSite, cleanLast, fanSpots, SERVICES, belongs, cleanIcon, isWeb, cleanAccount: clean, cleanBrief, mergeBrief, cleanLook, THEMES, findWho, label, reorder, grouped, cleanWidth, COLORS, PATTERNS, NARROW, SNAP } = require('./lib');
+const crypto = require('crypto');
+const Talk = require('./talk');
+const { WALL, nextLive, cleanClips, tidyTitle, PANEL, hostOf, cleanSite, cleanLast, fanSpots, SERVICES, belongs, cleanIcon, isWeb, cleanAccount: clean, cleanBrief, mergeBrief, cleanLook, THEMES, findWho, label, reorder, grouped, cleanWidth, COLORS, PATTERNS, NARROW, SNAP } = require('./lib');
 
 // These can only be overridden when running from source, for tests.
 const fake = v => !app.isPackaged && process.env[v];
@@ -20,10 +22,10 @@ const FX = pathToFileURL(path.join(__dirname, 'fx.html')).href;
 const NOTE = pathToFileURL(path.join(__dirname, 'note.html')).href;
 const FILE = () => path.join(app.getPath('userData'), 'accounts.json');
 
-let win, ui, fan, fanOpen = false, fx, pop, state, update = '', page = '', away = false; // page: '' shows the account, 'dash' the dashboard, 'set' the settings
+let win, ui, fan, fanOpen = false, fx, pop, state, update = '', page = '', away = false; // page: '' shows the account, 'dash' the dashboard, 'set' the settings, 'talk' the Talk page
 const views = new Map(); // account id -> WebContentsView
 
-const first = () => ({ v: 2, accounts: [cleanAccount({ id: 'acc1' })], active: 'acc1', narrow: false, tuck: false, width: cleanWidth(), look: cleanLook(), icons: {} });
+const first = () => ({ v: 2, accounts: [cleanAccount({ id: 'acc1' })], active: 'acc1', narrow: false, tuck: false, width: cleanWidth(), look: cleanLook(), talkOk: false, hush: [], icons: {} });
 const nameOf = id => { const i = state.accounts.findIndex(a => a.id === id); return i < 0 ? '' : label(state.accounts[i], i); };
 function load() {
   try {
@@ -33,7 +35,7 @@ function load() {
     if (!s.v) accounts = accounts.filter(a => fs.existsSync(path.join(app.getPath('userData'), 'Partitions', a.id))).map(a => ({ ...a, name: '' }));
     if (!accounts.length && !s.v) return first();
     accounts = grouped(accounts);
-    return { v: 2, accounts, active: accounts.some(a => a.id === s.active) ? s.active : accounts[0]?.id || '', narrow: !!s.narrow, tuck: !!s.tuck && accounts.length > 0, width: cleanWidth(s.width), look: cleanLook(s.look), icons: Object.fromEntries(Object.entries(s.icons || {}).filter(([k]) => /^[a-z0-9.-]{1,120}$/.test(k)).slice(0, 60).map(([k, v]) => [k, cleanIcon(v)])), bounds: s.bounds };
+    return { v: 2, accounts, active: accounts.some(a => a.id === s.active) ? s.active : accounts[0]?.id || '', narrow: !!s.narrow, tuck: !!s.tuck && accounts.length > 0, width: cleanWidth(s.width), look: cleanLook(s.look), talkOk: s.talkOk === true, hush: (Array.isArray(s.hush) ? s.hush : []).filter(h => /^[0-9a-f]{16}$/.test(h)).slice(-300), icons: Object.fromEntries(Object.entries(s.icons || {}).filter(([k]) => /^[a-z0-9.-]{1,120}$/.test(k)).slice(0, 60).map(([k, v]) => [k, cleanIcon(v)])), bounds: s.bounds };
   } catch (e) {
     if (e.code !== 'ENOENT') try { fs.copyFileSync(FILE(), FILE() + '.damaged'); } catch {}
     return first();
@@ -95,9 +97,9 @@ const calm = () => { try { return systemPreferences.getAnimationSettings().prefe
 const spots = () => { const [w, h] = win.getContentSize(); return fanSpots(state.accounts.map(a => a.service), w, h - TOP); };
 function push() {
   if (!ui || ui.webContents.isDestroyed()) return;
-  const now = { ...state, bounds: undefined, version: app.getVersion(), update, dash: page === 'dash', set: page === 'set', away, calm: calm(), accounts: state.accounts.map((a, i) => ({ ...a, label: label(a, i), kind: a.service === 'other' ? hostOf(a.site) : SERVICES[a.service].name, icon: state.icons[iconKey(a)] || '' })), services: Object.fromEntries(Object.entries(SERVICES).map(([k, v]) => [k, { name: v.name, code: v.code, icon: state.icons[k] || '' }])), icons: undefined, colors: COLORS, patterns: PATTERNS, open: state.accounts.filter(a => views.has(a.id)).map(a => ({ id: a.id, loading: views.get(a.id).webContents.isLoading(), error: views.get(a.id).failed || '' })), live: Object.fromEntries(live), fanOpen, fan: spots(), clips, clipsOpen, note: note && { ...note, text: note.text.trim().slice(0, 90) } };
+  const now = { ...state, bounds: undefined, version: app.getVersion(), update, dash: page === 'dash', set: page === 'set', talking: page === 'talk', talk, hush: undefined, away, calm: calm(), accounts: state.accounts.map((a, i) => ({ ...a, label: label(a, i), kind: a.service === 'other' ? hostOf(a.site) : SERVICES[a.service].name, icon: state.icons[iconKey(a)] || '' })), services: Object.fromEntries(Object.entries(SERVICES).map(([k, v]) => [k, { name: v.name, code: v.code, icon: state.icons[k] || '' }])), icons: undefined, colors: COLORS, patterns: PATTERNS, open: state.accounts.filter(a => views.has(a.id)).map(a => ({ id: a.id, loading: views.get(a.id).webContents.isLoading(), error: views.get(a.id).failed || '' })), live: Object.fromEntries(live), fanOpen, fan: spots(), clips, clipsOpen, note: note && { ...note, text: note.text.trim().slice(0, 90) } };
   ui.webContents.send('state', now);
-  for (const v of [fan, pop]) if (!v.webContents.isDestroyed()) v.webContents.send('state', now);
+  for (const v of [fan, pop]) if (!v.webContents.isDestroyed()) v.webContents.send('state', { ...now, talk: null });
 }
 // When you switch accounts, the new page glides in from the right.
 let shift = 0, glide = null;
@@ -208,7 +210,8 @@ function brief(id, wait = 3500) {
     let links = [];
     try { links = await wc.executeJavaScriptInIsolatedWorld(7, [{ code: `[...document.querySelectorAll(${JSON.stringify(['nav a[href],aside a[href]', SERVICES[acc(id).service].menu].filter(Boolean).join(','))})].slice(0,300).map(a=>({url:a.href,title:(a.innerText||a.getAttribute('aria-label')||'').trim()}))` }]); } catch {}
     const a = acc(id);
-    if (!a) return;
+    if (!a || inTalk(id)) return;
+    links = links.filter(l => !hushed(l.url));
     const next = mergeBrief(a.brief, cleanBrief({ at: Date.now(), items: links }, a.service, homeOf(a)));
     if (next.at === a.brief.at) return;
     a.brief = next; save(); push();
@@ -237,7 +240,7 @@ function recent(id) {
   clearTimeout(lastTimers.get(id));
   lastTimers.set(id, setTimeout(() => {
     const wc = views.get(id)?.webContents, a = acc(id);
-    if (!a || !wc || wc.isDestroyed() || wc.isLoading()) return;
+    if (!a || !wc || wc.isDestroyed() || wc.isLoading() || inTalk(id) || hushed(wc.getURL())) return;
     const url = wc.getURL(), listed = a.brief.items.find(i => url.startsWith(i.url)), now = cleanLast({ url, title: listed?.title || wc.getTitle(), at: Date.now() }, a.service, homeOf(a));
     // Right after moving to another chat the page can still carry the old title, so wait for the new one.
     if (!now || (a.last && (now.url === a.last.url) === (now.title === a.last.title) && now.title === a.last.title) || (!listed && a.last && now.title === a.last.title)) return;
@@ -337,11 +340,128 @@ async function ask(id, text) {
     if (steady < 3) continue;
     if (!here()) return '';
     v.webContents.focus();
-    if (await run(`(()=>{const e=${find};e?.focus();return !!e&&!(e.value||e.innerText||'').trim()})()`)) await v.webContents.insertText(text);
-    return 'Your question is typed in. Press Enter to send it.';
+    if (await run(`(()=>{const e=${find};e?.focus();return !!e&&!(e.value||e.innerText||'').trim()})()`)) { await v.webContents.insertText(text); return 'Your question is typed in. Press Enter to send it.'; }
+    await writeClip(text);
+    return 'There is already something in the message box. Your question is copied, so you can paste it.';
   }
   await writeClip(text);
   return 'Your question is copied. Click the message box and press Ctrl+V.';
+}
+// Talk: accounts pass answers to each other. The app types each message into the real chat and you press Enter there.
+// Nothing here can send: there is no code that presses Enter or a send button. The conversation lives in memory only.
+let talk = null, talkRun = 0, talkTimer = null, typed = '';
+const LIVE = ['review', 'typing', 'typed', 'writing'];
+const inTalk = id => !!talk && LIVE.includes(talk.phase) && talk.phase !== 'review' && Talk.speaker(talk) === id;
+// Titles of Talk chats are left out of what the app remembers. It keeps a fingerprint of the address, which says nothing about the chat.
+const print = u => { try { const p = new URL(u); return crypto.createHash('sha256').update(p.origin + p.pathname).digest('hex').slice(0, 16); } catch { return ''; } };
+const hushed = u => state.hush.includes(print(u));
+const readerFor = id => { const s = SERVICES[acc(id).service]; return `(${Talk.readPage})(${JSON.stringify({ ...s.live, skip: s.live.skip || '', wall: WALL })})`; };
+async function inPage(id, code) {
+  const wc = views.get(id)?.webContents;
+  if (!wc || wc.isDestroyed() || !mine(id, wc.getURL())) return null;
+  return Promise.race([wc.executeJavaScriptInIsolatedWorld(7, [{ code }]), new Promise(r => setTimeout(r, 4000, null))]).catch(() => null);
+}
+function talkEnd(phase, why = '') {
+  if (!talk) return;
+  talkRun++; clearInterval(talkTimer);
+  for (const id of talk.chain) { const wc = views.get(id)?.webContents; if (wc && !wc.isDestroyed()) wc.setBackgroundThrottling(true); }
+  Object.assign(talk, { phase, why }); push();
+}
+const talkFail = (why, id) => talkEnd('trouble', Talk.WHY[why](nameOf(id)));
+function talkStart(want) {
+  if (talk && LIVE.includes(talk.phase)) return 'Stop the conversation you have now first.';
+  if (!state.talkOk && want?.ok !== true) return 'Tick the box first, so you know where your words go.';
+  const t = Talk.begin(want, state.accounts);
+  if (typeof t === 'string') return t;
+  if (!state.talkOk) { state.talkOk = true; save(); }
+  talkRun++; talk = t; talk.draft = Talk.compose(talk); push(); return '';
+}
+// Stop. If our message is typed but not sent, it is taken out of the box again, so Enter cannot send it later.
+async function talkStop() {
+  if (!talk || !LIVE.includes(talk.phase)) return;
+  const id = Talk.speaker(talk), was = talk.phase, text = typed;
+  talkEnd('stopped');
+  if (was === 'typed' && !await inPage(id, `(${Talk.clearBox})(${JSON.stringify(text)})`) && talk?.phase === 'stopped') { talk.why = `Stopped. The message box in ${nameOf(id)} was changed, so check it before you press Enter there.`; push(); }
+}
+// You have read the next message and pressed the button: open that account's chat and type it in.
+async function talkPlace(text) {
+  text = String(text ?? '').trim().slice(0, 200000);
+  if (!talk || talk.phase !== 'review' || !text) return '';
+  const run = ++talkRun, id = Talk.speaker(talk), here = () => run === talkRun, name = nameOf(id);
+  const back = why => { if (!here()) return ''; talk.phase = 'review'; talk.draft = text; page = 'talk'; layout(); push(); ui.webContents.focus(); return why; };
+  talk.phase = 'typing'; talk.draft = text; push();
+  const half = `There is something half typed in ${name}. Send it or clear it, then try again.`;
+  // Look before opening another page, because leaving this one could lose what you were typing.
+  if (views.has(id) && (await inPage(id, readerFor(id)))?.box) return back(half);
+  if (!here()) return '';
+  const now = views.get(id)?.webContents.getURL() || '', want = talk.urls[id];
+  go(id, want ? (now.startsWith(want) ? undefined : want) : home(id));
+  const v = views.get(id);
+  let steady = 0, look = null;
+  for (let i = 0; steady < 3; i++) {
+    await new Promise(r => setTimeout(r, 300));
+    if (!here()) return '';
+    if (views.get(id) !== v) return talkFail('gone', id), '';
+    look = v.webContents.isLoadingMainFrame() ? null : await inPage(id, readerFor(id));
+    if (!here()) return '';
+    if (look && ['wall', 'out', 'limit'].includes(look.stop)) return talkFail(look.stop, id), '';
+    steady = look && look.box !== null && !look.busy && (!want || look.url === want) ? steady + 1 : 0;
+    if (v.failed || i > 80) return talkFail('box', id), '';
+  }
+  if (look.box) return back(half);
+  if (state.active !== id || page) return back('You went to another page, so nothing was typed. Try again when you are ready.');
+  const before = look.count;
+  v.webContents.focus();
+  const box = `[...document.querySelectorAll('[contenteditable=true],textarea')].filter(e=>e.getClientRects().length&&e.getBoundingClientRect().height>10).pop()`;
+  const ready = await inPage(id, `(()=>{const e=${box};e?.focus();return !!e&&!(e.value||e.innerText||'').trim()&&document.activeElement===e})()`);
+  if (!here()) return '';
+  if (!ready) return back(half);
+  typed = text;
+  await v.webContents.insertText(text);
+  await new Promise(r => setTimeout(r, 400));
+  look = await inPage(id, readerFor(id));
+  const undo = () => inPage(id, `(${Talk.clearBox})(${JSON.stringify(look?.box || text)})`);
+  if (!here()) { await undo(); return ''; }
+  // You may already have pressed Enter. Otherwise the box must hold the whole message.
+  const sent = look && !look.box && look.count > before;
+  if (!sent && Talk.squash(look?.box) !== Talk.squash(text)) { await undo(); if (here()) talkFail('wrong', id); return ''; }
+  v.webContents.setBackgroundThrottling(false); // keep the page working while you look at another one
+  talk.phase = 'typed'; push();
+  talkWatch(run, id, v, text, look.asked, before);
+  return '';
+}
+// Waits for your Enter, then for the whole answer. Leaving the chat, a limit or a long silence stops it.
+function talkWatch(run, id, v, text, asked, before) {
+  let step = null, busy = false, lost = 0;
+  clearInterval(talkTimer);
+  talkTimer = setInterval(async () => {
+    if (busy) return; busy = true;
+    try {
+      if (run !== talkRun) return;
+      if (views.get(id) !== v || v.failed) return talkFail('gone', id);
+      const look = await inPage(id, readerFor(id));
+      if (run !== talkRun) return;
+      if (!look) { if (++lost > 20) talkFail('left', id); return; }
+      lost = 0;
+      if (talk.phase === 'typed') {
+        if (look.stop === 'wall' || look.stop === 'out') return talkFail(look.stop, id);
+        if (look.count <= before && look.asked === asked) return;
+        if (!Talk.sameText(look.asked, text)) return talkFail('other', id);
+        talk.phase = 'writing';
+        if (state.active === id && !page) { page = 'talk'; layout(); ui.webContents.focus(); }
+        push();
+      }
+      step = Talk.nextAnswer(step, look, text, Date.now());
+      if (step.url && !talk.urls[id]) { talk.urls[id] = step.url; const h = print(step.url); if (!state.hush.includes(h)) { state.hush = [...state.hush, h].slice(-300); save(); } }
+      if (step.why) return talkFail(step.why, id);
+      if (talk.partial !== step.answer) { talk.partial = step.answer; push(); }
+      if (!step.done) return;
+      clearInterval(talkTimer);
+      talk.log.push({ id, name: SERVICES[acc(id).service].name, asked: text, text: step.answer }); talk.partial = '';
+      if (talk.log.length >= talk.turns) return talkEnd('done');
+      talk.phase = 'review'; talk.draft = Talk.compose(talk); push();
+    } finally { busy = false; }
+  }, 1000);
 }
 function turn(to) {
   unswoosh(); if (note) dismiss();
@@ -350,7 +470,7 @@ function turn(to) {
   if (page === 'dash') for (const id of views.keys()) brief(id, 0);
   if (page) ui.webContents.focus(); else if (state.active) go(state.active);
 }
-const dashboard = () => turn('dash'), settings = () => turn('set');
+const dashboard = () => turn('dash'), settings = () => turn('set'), talkPage = () => turn('talk');
 function sleep(id) {
   if (keep === id) unswoosh();
   const v = views.get(id);
@@ -385,13 +505,15 @@ function spring(open, focus) {
 
 function handle(name, fn) {
   // Only the app's own sidebar and bubbles may call these, never a web page.
-  ipcMain.handle(name, (e, ...a) => { if (!(e.sender === ui.webContents && e.senderFrame?.url === UI) && !(e.sender === fan.webContents && e.senderFrame?.url === FAN) && !(e.sender === fx.webContents && e.senderFrame?.url === FX && name === 'fx') && !(e.sender === pop.webContents && e.senderFrame?.url === NOTE && ['ready', 'keep', 'dismiss'].includes(name))) throw new Error('Not allowed'); return fn(...a); });
+  ipcMain.handle(name, (e, ...a) => { if (!(e.sender === ui.webContents && e.senderFrame?.url === UI) && !(e.sender === fan.webContents && e.senderFrame?.url === FAN) && !(e.sender === fx.webContents && e.senderFrame?.url === FX && name === 'fx') && !(e.sender === pop.webContents && e.senderFrame?.url === NOTE && ['ready', 'keep', 'dismiss'].includes(name)) || (/^talk/.test(name) && e.sender !== ui.webContents)) throw new Error('Not allowed'); return fn(...a); });
 }
 handle('ready', () => push());
 handle('go', id => go(String(id)));
 handle('home', id => go(String(id), home(String(id))));
 handle('dashboard', dashboard);
 handle('settings', settings);
+handle('talkPage', talkPage); handle('talkStart', talkStart); handle('talkPlace', talkPlace); handle('talkStop', talkStop);
+handle('talkClear', () => { if (talk && !LIVE.includes(talk.phase)) { talk = null; push(); } });
 handle('fx', fxSays);
 handle('clips', shelf); handle('keep', keepNote); handle('dismiss', dismiss); handle('pasteClips', pasteClips);
 handle('copyClip', async id => { const c = clips.find(c => c.id === id); if (c) await writeClip(c.text); });
@@ -440,6 +562,7 @@ handle('remove', async id => {
   if (!a) return false;
   const r = await dialog.showMessageBox(win, { type: 'warning', buttons: ['Cancel', 'Remove account'], defaultId: 0, cancelId: 0, message: `Remove ${nameOf(a.id)} from this app?`, detail: 'This signs it out here and deletes its note. Nothing is deleted from the account itself.' });
   if (r.response !== 1) return false;
+  if (talk?.chain.includes(a.id)) { talkEnd('stopped'); talk = null; }
   sleep(a.id);
   await sessionFor(a.id).clearStorageData();
   state.accounts = state.accounts.filter(x => x.id !== a.id);
@@ -472,6 +595,7 @@ function menu() {
       ...Array.from({ length: 9 }, (_, i) => ({ label: `Account ${i + 1}`, accelerator: `CmdOrCtrl+${i + 1}`, click: () => state.accounts[i] && go(state.accounts[i].id) })),
       { type: 'separator' },
       { label: 'Dashboard', accelerator: 'CmdOrCtrl+0', click: dashboard },
+      { label: 'Talk', accelerator: 'CmdOrCtrl+Shift+L', click: talkPage },
       { label: 'Clips', accelerator: 'CmdOrCtrl+Shift+K', click: shelf },
       { label: 'Settings', accelerator: 'CmdOrCtrl+,', click: settings },
       { label: 'Tuck accounts away', accelerator: 'CmdOrCtrl+Shift+T', click: tuck },
@@ -513,7 +637,7 @@ function create() {
   win.on('focus', () => { away = false; readClip().then(t => { seen = t; }); push(); });
   win.on('close', () => { if (!win.isMaximized() && !win.isMinimized()) state.bounds = win.getBounds(); save(); });
   clearInterval(lookTimer); lookTimer = setInterval(lookAround, 2000);
-  win.on('closed', () => { clearInterval(lookTimer); clearInterval(glide); clearInterval(watch); clearTimeout(hiding); clearTimeout(swooshTimer); fan.webContents.close(); fx.webContents.close(); clearTimeout(noteTimer); pop.webContents.close(); for (const v of views.values()) v.webContents.close(); views.clear(); ui.webContents.close(); win = null; });
+  win.on('closed', () => { clearInterval(lookTimer); clearInterval(talkTimer); talkRun++; talk = null; clearInterval(glide); clearInterval(watch); clearTimeout(hiding); clearTimeout(swooshTimer); fan.webContents.close(); fx.webContents.close(); clearTimeout(noteTimer); pop.webContents.close(); for (const v of views.values()) v.webContents.close(); views.clear(); ui.webContents.close(); win = null; });
   layout();
   if (state.active) go(state.active);
 }

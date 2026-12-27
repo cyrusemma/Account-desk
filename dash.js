@@ -64,7 +64,7 @@ function feed() {
   }), ...rows.length ? [] : [el('li', 'none', 'Chats you open will show here, newest first.')]);
 }
 function dashboard() {
-  $('dash').hidden = !s.dash; $('main').hidden = s.dash || s.set; $('set').hidden = !s.set; $('lk').setAttribute('aria-pressed', s.set); $('dbtn').setAttribute('aria-pressed', s.dash);
+  $('dash').hidden = !s.dash; $('main').hidden = s.dash || s.set || s.talking; $('set').hidden = !s.set; $('lk').setAttribute('aria-pressed', s.set); $('dbtn').setAttribute('aria-pressed', s.dash);
   const opening = s.dash && !dashWas; dashWas = s.dash;
   if (!s.dash) { if (dashKey) { speechSynthesis.cancel(); suggest(''); $('dq').value = ''; } dashKey = ''; return; }
   if (opening) chosen = s.active;
