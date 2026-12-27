@@ -311,8 +311,8 @@ function identity() {
     const dir = path.join(app.getPath('appData'), 'Microsoft/Internet Explorer/Quick Launch/User Pinned/TaskBar');
     for (const f of fs.readdirSync(dir)) if (/\.lnk$/i.test(f)) try { const l = shell.readShortcutLink(path.join(dir, f)); if (path.resolve(l.target).toLowerCase() === process.execPath.toLowerCase()) pin = l; } catch {}
   } catch {}
-  const icon = path.join(process.resourcesPath, 'desk2.ico');
-  win.setAppDetails({ appId: pin ? pin.appUserModelId || 'desk.account.app' : 'desk.account.app.window', relaunchCommand: `"${process.execPath}"`, relaunchDisplayName: 'Account Desk', ...(fs.existsSync(icon) && { appIconPath: icon, appIconIndex: 0 }) });
+  // No icon is named here: Windows would show that one all the time instead of the coloured ones.
+  win.setAppDetails({ appId: pin ? pin.appUserModelId || 'desk.account.app' : 'desk.account.app.window', relaunchCommand: `"${process.execPath}"`, relaunchDisplayName: 'Account Desk' });
 }
 function dress(f) {
   const png = u => typeof u === 'string' && u.length < 200000 && u.startsWith('data:image/png;base64,') ? nativeImage.createFromDataURL(u) : null;

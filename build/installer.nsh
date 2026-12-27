@@ -98,8 +98,8 @@ Var pid
 !macroend
 
 # Windows remembers the picture of a shortcut, so after the icon changed it would go on showing the old one.
-# The shortcuts therefore point at an icon file with its own name. Give that file a new name (here, in package.json and
-# in main.js) if the icon changes again. A shortcut the person deleted is not brought back.
+# The shortcuts therefore point at an icon file with its own name. Give that file a new name (here and in
+# package.json) if the icon changes again. A shortcut the person deleted is not brought back.
 !macro customInstall
   ${If} ${FileExists} "$newStartMenuLink"
     CreateShortCut "$newStartMenuLink" "$appExe" "" "$INSTDIR\resources\desk2.ico" 0 "" "" "${APP_DESCRIPTION}"
