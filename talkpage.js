@@ -25,7 +25,7 @@ function setup() {
   $('kokl').hidden = s.talkOk;
 }
 function bubble(m, part) {
-  const a = person(m.id), d = el('article', 'turn' + (part ? ' part' : '')), h = el('header'); if (a) { d.style.setProperty('--a', a.color); h.append(face(a)); }
+  const a = person(m.id), d = el('article', 'quip' + (part ? ' part' : '')), h = el('header'); if (a) { d.style.setProperty('--a', a.color); h.append(face(a)); }
   h.append(el('b', '', a?.label || m.name)); d.append(h, el('p', '', m.text)); return d;
 }
 function talkPage() {
@@ -43,7 +43,7 @@ function talkPage() {
   const who = person(turnOf(t));
   $('krow').replaceChildren(...t.chain.map(id => { const a = person(id), e = el('span', 'seat' + (on && id === turnOf(t) ? ' now' : '')); if (a) { e.style.setProperty('--a', a.color); e.append(face(a), el('b', '', a.label)); } return e; }));
   $('kstate').textContent = talkNow(); $('kcount').textContent = on ? `Message ${t.log.length + 1} of ${t.turns}` : `${t.log.length} of ${t.turns} messages`;
-  const log = $('klog'), low = log.scrollHeight - log.scrollTop - log.clientHeight < 90, q = el('article', 'turn you'); q.append(el('header', '', 'You'), el('p', '', t.topic));
+  const log = $('klog'), low = log.scrollHeight - log.scrollTop - log.clientHeight < 90, q = el('article', 'quip you'); q.append(el('header', '', 'You'), el('p', '', t.topic));
   log.replaceChildren(q, ...t.log.map(m => bubble(m)), ...(t.phase === 'writing' && t.partial ? [bubble({ id: turnOf(t), text: t.partial }, true)] : []));
   if (low || talkSaid !== t.phase) log.scrollTop = log.scrollHeight; talkSaid = t.phase;
   $('knext').hidden = t.phase !== 'review'; $('kwhy').hidden = !t.why; $('kwhy').textContent = t.why || '';

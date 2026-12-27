@@ -1,0 +1,35 @@
+# Builds an installer to try a branch on a real computer, without releasing it. Nobody's app updates from this.
+# Download it from the finished run on the Actions page, under Artifacts.
+name: Try a branch
+on:
+  push:
+    branches: [talk]
+permissions:
+  contents: read
+concurrency:
+  group: try-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  installer:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    env:
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: Test the app
+        run: |
+          npm i --no-save playwright@1.63.0
+          npm test
+      - name: Build the installer
+        run: |
+          npm ci
+          npm run pack
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Account-Desk-test-installer
+          path: dist/Account-Desk-Setup.exe
+          retention-days: 30

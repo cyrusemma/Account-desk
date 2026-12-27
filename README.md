@@ -41,6 +41,7 @@ GitHub then tests the app on a Windows computer, builds the installer, tries it,
 | `fx.html`, `fx.js` | The dust, pixels and fade when you switch accounts |
 | `note.html`, `note.css`, `note.js` | The pop-up after you copy something |
 | `ui.css`, `themes.css`, `motion.css` | The shared layout, one block per theme, and everything that moves |
+| `talk.js`, `talkpage.js`, `talk.css` | Talk: the rules, the page and its look |
 | `test/` | Opens the real app against a fake website and checks it |
 | `build/` | The app icon, and the look of the installer |
 | `.github/workflows/release.yml` | Tests the app and builds the Windows installer on GitHub |
@@ -54,6 +55,10 @@ The **Dashboard** button (Ctrl+0) puts every account around a core on one screen
 **Settings, Accounts** is where you rename, reorder, recolour, give an icon or picture to, and remove accounts. A right-click on an account in the sidebar goes straight there.
 
 The dashboard reads the titles already listed in the side menu of pages you open, and keeps them only on your computer.
+
+**Talk** (Ctrl+Shift+L) lets your accounts pass answers to each other. Choose two to five Claude, ChatGPT or Gemini accounts in the order they should speak, type a topic, and choose how many messages before it stops (4 unless you change it, never more than 10). You see each message before it goes anywhere and can change it. The app opens that account's chat and types it in, and you press Enter. When the answer is finished, it is prepared for the next account, marked as a quote from another AI. Stop is in the title bar the whole time.
+
+What to know about Talk: what one AI says goes to the next AI's company, so be careful with work accounts. Nothing that is said is saved by the app. It never types over something you have half typed, and it stops and tells you if an account is signed out, at its limit, showing a security check or too slow. The app never presses send, but it does read answers from the page, and the services have rules about automated use, so use it with accounts you would not mind losing access to.
 
 **Clips** (Ctrl+Shift+K) holds text you want to carry from one account to another. Copy something in a chat and press **Keep**. Then open another account, choose one or more clips and paste them, or drag one in. The app only looks at the clipboard right after you copy inside an account, keeps nothing unless you ask, and never presses send. Kept clips are encrypted by Windows and stay on this computer.
 
