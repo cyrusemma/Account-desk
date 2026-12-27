@@ -1,5 +1,6 @@
 // Account Desk: one window, one isolated browser session per Claude account.
-const { app, BaseWindow, WebContentsView, Menu, ipcMain, session, shell, dialog, systemPreferences, screen, clipboard, safeStorage } = require('electron');
+const { app, BaseWindow, WebContentsView, Menu, ipcMain, session, shell, dialog, systemPreferences, screen, clipboard, safeStorage, nativeImage } = require('electron');
+const os = require('os');
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
@@ -93,11 +94,14 @@ function guard(wc, id) {
 }
 
 // Windows has its own "show animations" setting, and it wins.
-const calm = () => { try { return systemPreferences.getAnimationSettings().prefersReducedMotion; } catch { return false; } };
+// Without a graphics chip to help, drawing falls on the processor, so everything that moves stays still.
+let soft = false;
+app.on('gpu-info-update', () => { soft = app.isPackaged && /disabled|software/.test(app.getGPUFeatureStatus().gpu_compositing); });
+const calm = () => { if (soft) return true; try { return systemPreferences.getAnimationSettings().prefersReducedMotion; } catch { return false; } };
 const spots = () => { const [w, h] = win.getContentSize(); return fanSpots(state.accounts.map(a => a.service), w, h - TOP); };
 function push() {
   if (!ui || ui.webContents.isDestroyed()) return;
-  const now = { ...state, bounds: undefined, version: app.getVersion(), update, dash: page === 'dash', set: page === 'set', talking: page === 'talk', talk, hush: undefined, away, calm: calm(), accounts: state.accounts.map((a, i) => ({ ...a, label: label(a, i), kind: a.service === 'other' ? hostOf(a.site) : SERVICES[a.service].name, icon: state.icons[iconKey(a)] || '' })), services: Object.fromEntries(Object.entries(SERVICES).map(([k, v]) => [k, { name: v.name, code: v.code, icon: state.icons[k] || '' }])), icons: undefined, colors: COLORS, patterns: PATTERNS, open: state.accounts.filter(a => views.has(a.id)).map(a => ({ id: a.id, loading: views.get(a.id).webContents.isLoading(), error: views.get(a.id).failed || '' })), live: Object.fromEntries(live), fanOpen, fan: spots(), clips, clipsOpen, note: note && { ...note, text: note.text.trim().slice(0, 90) } };
+  const now = { ...state, bounds: undefined, version: app.getVersion(), update, dash: page === 'dash', set: page === 'set', talking: page === 'talk', talk, hush: undefined, px: win && !win.isDestroyed() ? Math.max(1, Math.min(4, screen.getDisplayMatching(win.getBounds()).scaleFactor)) : 1, away, calm: calm(), accounts: state.accounts.map((a, i) => ({ ...a, label: label(a, i), kind: a.service === 'other' ? hostOf(a.site) : SERVICES[a.service].name, icon: state.icons[iconKey(a)] || '' })), services: Object.fromEntries(Object.entries(SERVICES).map(([k, v]) => [k, { name: v.name, code: v.code, icon: state.icons[k] || '' }])), icons: undefined, colors: COLORS, patterns: PATTERNS, open: state.accounts.filter(a => views.has(a.id)).map(a => ({ id: a.id, loading: views.get(a.id).webContents.isLoading(), error: views.get(a.id).failed || '' })), live: Object.fromEntries(live), fanOpen, fan: spots(), clips, clipsOpen, note: note && { ...note, text: note.text.trim().slice(0, 90) } };
   ui.webContents.send('state', now);
   for (const v of [fan, pop]) if (!v.webContents.isDestroyed()) v.webContents.send('state', { ...now, talk: null });
 }
@@ -154,6 +158,7 @@ function go(id, url) {
   const moved = state.active !== id || !!page;
   const from = state.active, fly = moved && !page && from !== id && ['dust', 'pixels', 'fade'].includes(state.look.swoosh) && state.look.motion && !calm() && views.has(from) && !views.get(from).failed;
   unswoosh();
+  used.set(from, Date.now()); used.set(id, Date.now());
   state.active = id; page = ''; if (live.get(id)?.done) live.set(id, { ...live.get(id), done: false });
   let v = views.get(id);
   if (!v) {
@@ -172,8 +177,9 @@ function go(id, url) {
     wc.on('page-favicon-updated', (_e, urls) => icon(id, urls));
     wc.on('did-fail-load', (_e, code, desc, _u, main) => { if (main && code !== -3) { v.failed = desc || 'Page did not load'; layout(); push(); } });
     wc.on('render-process-gone', (_e, d) => { if (d.reason !== 'clean-exit') { v.failed = 'This page stopped working'; layout(); push(); } });
-    url ||= (state.look.resume && acc(id).last?.url) || home(id);
+    url ||= naps.get(id) || (state.look.resume && acc(id).last?.url) || home(id);
   }
+  naps.delete(id);
   if (url) { v.failed = ''; v.webContents.loadURL(url).catch(() => {}); }
   if (fly) { clearInterval(glide); shift = 0; swoosh(from, id); } else if (moved) slide();
   save(); layout(); push();
@@ -250,9 +256,11 @@ function recent(id) {
 // Live: every two seconds, look at each open chat. Is an answer being written, and what was said last?
 // This is only read from the page and shown to you. It is never saved or sent anywhere.
 const live = new Map();
-let looking = false, lookTimer = null;
+let looking = false, lookTimer = null, looks = 0;
 async function lookAround() {
   if (looking) return;
+  // With the app in the background and nobody writing, looking every six seconds is enough.
+  if (away && looks++ % 3 && ![...live.values()].some(l => l.busy)) return;
   looking = true;
   try {
     let changed = false;
@@ -269,6 +277,37 @@ async function lookAround() {
     }));
     if (changed) push();
   } finally { looking = false; }
+  wiggle();
+}
+// Every open account is a whole web page in memory. One you have not used for a while is put to sleep, and wakes where you left it.
+// It is left alone while it writes, has an answer you have not seen, plays sound, is in a Talk, or holds something you have typed.
+const NAP = Number(fake('DESK_NAP')) || 60000; // one minute, or less in tests
+const used = new Map(), naps = new Map();
+async function rest(now = Date.now()) {
+  if (!state.look.nap) return;
+  const tight = os.freemem() < os.totalmem() * .1, after = (tight ? 10 : state.look.nap) * NAP;
+  for (const [id, v] of [...views]) {
+    const l = live.get(id), idle = () => views.get(id) === v && id !== state.active && id !== keep && !live.get(id)?.busy && !live.get(id)?.done && !v.webContents.isDestroyed() && !v.webContents.isCurrentlyAudible() && !(talk && LIVE.includes(talk.phase) && talk.chain.includes(id));
+    if (!l || !idle() || now - (used.get(id) || 0) < after) continue;
+    const empty = await inPage(id, `![...document.querySelectorAll('textarea,[contenteditable=true],input:not([type=hidden],[type=checkbox],[type=radio],[type=range],[type=button],[type=submit])')].some(e=>(e.value??e.innerText??'').trim())&&!document.querySelector('form img[src^="blob:"],fieldset img,[data-testid*="file-thumbnail"]')`);
+    if (empty !== true || !idle()) continue;
+    const url = v.webContents.getURL(); sleep(id); naps.set(id, url); live.delete(id); push();
+  }
+}
+// The taskbar icon. face.js draws it; here it is only shown. It blinks when you change account and looks around while an answer is being written.
+let faces = null, facing = '', side = false, blinks = null;
+const wear = look => { if (faces?.[look] && look !== facing && win && !win.isDestroyed()) { facing = look; win.setIcon(faces[look]); } };
+function wiggle() {
+  if (!faces || blinks) return;
+  if (state.look.face && state.look.motion && !calm() && [...live.values()].some(l => l.busy)) { side = !side; wear(side ? 'left' : 'right'); } else wear('open');
+}
+function dress(f) {
+  const png = u => typeof u === 'string' && u.length < 200000 && u.startsWith('data:image/png;base64,') ? nativeImage.createFromDataURL(u) : null;
+  const next = Object.fromEntries(['open', 'blink', 'left', 'right'].map(k => [k, png(f?.frames?.[k])]));
+  if (!next.open || next.open.isEmpty() || !win || win.isDestroyed()) return;
+  const first = !faces; faces = next; facing = ''; clearTimeout(blinks); blinks = null;
+  if (!first && next.blink && state.look.motion && !calm()) { wear('blink'); blinks = setTimeout(() => { blinks = null; wear('open'); }, 180); } else wear('open');
+  if (win.setOverlayIcon) win.setOverlayIcon(png(f.badge), String(f.what || '').slice(0, 80));
 }
 // Clips. After you copy in an account, a small pop-up offers to keep it. Nothing is kept unless you say so (or choose that in Settings).
 // Kept clips are saved on this computer, encrypted by Windows for your user. Without that, they last until the app closes.
@@ -349,6 +388,7 @@ async function ask(id, text) {
 }
 // Talk: accounts pass answers to each other. The app types each message into the real chat and you press Enter there.
 // Nothing here can send: there is no code that presses Enter or a send button. The conversation lives in memory only.
+let restTimer = null;
 let talk = null, talkRun = 0, talkTimer = null, typed = '';
 const LIVE = ['review', 'typing', 'typed', 'writing'];
 const inTalk = id => !!talk && LIVE.includes(talk.phase) && talk.phase !== 'review' && Talk.speaker(talk) === id;
@@ -514,7 +554,7 @@ handle('dashboard', dashboard);
 handle('settings', settings);
 handle('talkPage', talkPage); handle('talkStart', talkStart); handle('talkPlace', talkPlace); handle('talkStop', talkStop);
 handle('talkClear', () => { if (talk && !LIVE.includes(talk.phase)) { talk = null; push(); } });
-handle('fx', fxSays);
+handle('fx', fxSays); handle('face', dress);
 handle('clips', shelf); handle('keep', keepNote); handle('dismiss', dismiss); handle('pasteClips', pasteClips);
 handle('copyClip', async id => { const c = clips.find(c => c.id === id); if (c) await writeClip(c.text); });
 handle('dropClip', id => { clips = id === 'all' ? [] : clips.filter(c => c.id !== id); saveClips(); push(); });
@@ -636,8 +676,8 @@ function create() {
   win.on('blur', () => { away = true; spring(false); push(); });
   win.on('focus', () => { away = false; readClip().then(t => { seen = t; }); push(); });
   win.on('close', () => { if (!win.isMaximized() && !win.isMinimized()) state.bounds = win.getBounds(); save(); });
-  clearInterval(lookTimer); lookTimer = setInterval(lookAround, 2000);
-  win.on('closed', () => { clearInterval(lookTimer); clearInterval(talkTimer); talkRun++; talk = null; clearInterval(glide); clearInterval(watch); clearTimeout(hiding); clearTimeout(swooshTimer); fan.webContents.close(); fx.webContents.close(); clearTimeout(noteTimer); pop.webContents.close(); for (const v of views.values()) v.webContents.close(); views.clear(); ui.webContents.close(); win = null; });
+  clearInterval(lookTimer); lookTimer = setInterval(lookAround, 2000); clearInterval(restTimer); restTimer = setInterval(rest, NAP);
+  win.on('closed', () => { clearInterval(lookTimer); clearInterval(restTimer); clearTimeout(blinks); blinks = null; faces = null; clearInterval(talkTimer); talkRun++; talk = null; clearInterval(glide); clearInterval(watch); clearTimeout(hiding); clearTimeout(swooshTimer); fan.webContents.close(); fx.webContents.close(); clearTimeout(noteTimer); pop.webContents.close(); for (const v of views.values()) v.webContents.close(); views.clear(); ui.webContents.close(); win = null; });
   layout();
   if (state.active) go(state.active);
 }

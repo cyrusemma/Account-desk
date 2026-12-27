@@ -88,7 +88,7 @@ function draw() {
   for (const i of ['open', 'start', 'rel', 'slp']) $(i).disabled = !a;
   const v = a && o[a.id];
   $('msg').textContent = !a ? 'Add an account to begin.' : !v ? `${a.label} is asleep to save memory.` : v.error ? `${a.label} did not load: ${v.error}` : 'Opening…';
-  dashboard(); talkPage();
+  dashboard(); talkPage(); taskbar();
   $('act').hidden = !a || (v && !v.error); $('act').textContent = v ? 'Try again' : 'Wake up';
 }
 function show(w) { $('home').style.display = w ? 'none' : 'contents'; $('l').hidden = w !== 'l'; $('s').hidden = w !== 's'; if (s && !editing) look(act() || { color: '#d8d2c8' }); }
@@ -118,7 +118,8 @@ function settings() {
   if (!$('th').firstChild) themes();
   [...$('th').children].forEach((b, i) => b.setAttribute('aria-pressed', s.look.theme === Object.keys(THEMES)[i]));
   $('gl').hidden = s.look.theme !== 'glass'; $('frost').setAttribute('aria-pressed', !s.look.clear); $('clear').setAttribute('aria-pressed', s.look.clear);
-  $('mo').checked = s.look.motion; $('bu').checked = s.look.buddy; $('re').checked = s.look.rest; $('rs').checked = s.look.resume; $('hi').checked = s.look.hints;
+  $('mo').checked = s.look.motion; $('bu').checked = s.look.buddy; $('re').checked = s.look.rest; $('rs').checked = s.look.resume; $('fa').checked = s.look.face; $('hi').checked = s.look.hints;
+  for (const b of $('np').children) b.setAttribute('aria-pressed', +b.dataset.m === s.look.nap);
   for (const b of $('cs').children) b.setAttribute('aria-pressed', b.dataset.m === s.look.clips);
   for (const b of $('sm').children) { b.setAttribute('aria-pressed', b.dataset.m === s.look.swoosh); b.disabled = !s.look.motion; }
   $('tacc').setAttribute('aria-pressed', !s.look.tint); $('tone').setAttribute('aria-pressed', !!s.look.tint); $('tint').hidden = !s.look.tint; if (s.look.tint) $('tint').value = s.look.tint;
@@ -216,6 +217,7 @@ document.querySelectorAll('[data-side]').forEach(b => b.onclick = () => desk.sid
 $('ck').onclick = async () => { $('chk').textContent = 'Checking…'; $('chk').textContent = await desk.check(); };
 $('cb').onclick = $('cx').onclick = () => desk.clips(); $('cp').onclick = () => put(picked); $('ca').onclick = async () => tell(await desk.addClip() || 'Added.');
 $('cz').onclick = () => { if ($('cz').dataset.sure) { delete $('cz').dataset.sure; $('cz').textContent = 'Clear all'; desk.dropClip('all'); } else { $('cz').dataset.sure = 1; $('cz').textContent = 'Press again to clear'; setTimeout(() => { delete $('cz').dataset.sure; $('cz').textContent = 'Clear all'; }, 3000); } };
+$('fa').onchange = () => desk.look({ face: $('fa').checked }); $('np').onclick = e => { if (e.target.dataset.m) desk.look({ nap: +e.target.dataset.m }); };
 $('cs').onclick = e => { if (e.target.dataset.m) desk.look({ clips: e.target.dataset.m }); };
 $('clips').ondragover = e => { if ([...e.dataTransfer.types].includes('text/plain')) { e.preventDefault(); $('clips').classList.add('over'); } }; $('clips').ondragleave = () => $('clips').classList.remove('over');
 $('clips').ondrop = e => { e.preventDefault(); $('clips').classList.remove('over'); const t = e.dataTransfer.getData('text/plain'); if (t && !s.clips.some(c => c.text === t)) desk.addClip(t); };

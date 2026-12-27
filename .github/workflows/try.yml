@@ -33,3 +33,50 @@ jobs:
           name: Account-Desk-test-installer
           path: dist/Account-Desk-Setup.exe
           retention-days: 30
+
+  # On a real Windows desktop: pictures of the taskbar for two accounts, and how heavy the app is next to the released one.
+  # The log holds the pictures as text, between BEGIN and END.
+  look:
+    needs: installer
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: Account-Desk-test-installer, path: new }
+      - name: Try the released version, then this one
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          gh release download --pattern 'Account-Desk-Setup.exe' --dir old
+          $data = "$env:APPDATA/Account Desk"; New-Item -ItemType Directory -Force $data | Out-Null
+          function Seed($active) {
+            $list = @(@{id='a1';service='claude';name='Work';color='#ff8a6e'}, @{id='a2';service='chatgpt';name='Ideas';color='#8fe0c0'}, @{id='a3';service='gemini';name='Home';color='#7cc6ff'})
+            @{v=2; accounts=$list; active=$active} | ConvertTo-Json -Depth 5 | Set-Content "$data/accounts.json" -Encoding utf8
+          }
+          function Picture($name, $crop) {
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $h = if ($crop) { 60 } else { $b.Height }
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $h
+            [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen(0, $b.Height - $h, 0, 0, $bmp.Size)
+            $f = "$PWD/shot.png"; $bmp.Save($f, [System.Drawing.Imaging.ImageFormat]::Png)
+            "BEGIN $name"; [Convert]::ToBase64String([IO.File]::ReadAllBytes($f), 'InsertLineBreaks'); "END $name"
+          }
+          function Weigh($name) {
+            $cpu = { (Get-Process -Name 'Account Desk' | Measure-Object -Property CPU -Sum).Sum }
+            $a = & $cpu; Start-Sleep 15; $b = & $cpu
+            $mb = (Get-Process -Name 'Account Desk' | Measure-Object -Property PrivateMemorySize64 -Sum).Sum / 1MB
+            "WEIGHT $name processor {0:N1}% of one core, memory {1:N0} MB" -f (($b - $a) / 15 * 100), $mb
+          }
+          foreach ($v in 'old', 'new') {
+            Start-Process "$v/Account-Desk-Setup.exe" -ArgumentList '/S' -Wait
+            $exe = (Get-ChildItem "$env:LOCALAPPDATA/Programs" -Recurse -Filter 'Account Desk.exe' | Select-Object -First 1).FullName
+            foreach ($id in 'a1', 'a2') {
+              Seed $id; $p = Start-Process $exe -PassThru; Start-Sleep 14
+              if ($p.HasExited) { throw 'The app closed by itself' }
+              Picture "$v-$id" ($id -ne 'a1')
+              if ($id -eq 'a1') { Weigh "$v in front"; $p.Refresh(); Add-Type -Namespace W -Name "U$v" -MemberDefinition '[DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int n);'; [void]("W.U$v" -as [type])::ShowWindow($p.MainWindowHandle, 6); Start-Sleep 3; Weigh "$v minimised" }
+              $p.Refresh(); [void]$p.CloseMainWindow(); Start-Sleep 4; Stop-Process -Name 'Account Desk' -Force -ErrorAction SilentlyContinue; Start-Sleep 2
+            }
+          }
