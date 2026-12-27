@@ -301,6 +301,19 @@ function wiggle() {
   if (!faces || blinks) return;
   if (state.look.face && state.look.motion && !calm() && [...live.values()].some(l => l.busy)) { side = !side; wear(side ? 'left' : 'right'); } else wear('open');
 }
+// Windows shows the shortcut's picture on the taskbar button, whatever the window asks for, as long as the two share one identity.
+// So the window gets an identity of its own. If the app is pinned it takes the pin's instead, or there would be two buttons:
+// a pinned button keeps its picture and only the badge changes.
+function identity() {
+  if (process.platform !== 'win32' || !app.isPackaged) return;
+  let pin = null;
+  try {
+    const dir = path.join(app.getPath('appData'), 'Microsoft/Internet Explorer/Quick Launch/User Pinned/TaskBar');
+    for (const f of fs.readdirSync(dir)) if (/\.lnk$/i.test(f)) try { const l = shell.readShortcutLink(path.join(dir, f)); if (path.resolve(l.target).toLowerCase() === process.execPath.toLowerCase()) pin = l; } catch {}
+  } catch {}
+  const icon = path.join(process.resourcesPath, 'desk2.ico');
+  win.setAppDetails({ appId: pin ? pin.appUserModelId || 'desk.account.app' : 'desk.account.app.window', relaunchCommand: `"${process.execPath}"`, relaunchDisplayName: 'Account Desk', ...(fs.existsSync(icon) && { appIconPath: icon, appIconIndex: 0 }) });
+}
 function dress(f) {
   const png = u => typeof u === 'string' && u.length < 200000 && u.startsWith('data:image/png;base64,') ? nativeImage.createFromDataURL(u) : null;
   const next = Object.fromEntries(['open', 'blink', 'left', 'right'].map(k => [k, png(f?.frames?.[k])]));
@@ -660,6 +673,7 @@ function buttons() { try { win.setTitleBarOverlay(overlay()); } catch {} }
 function create() {
   const b = state.bounds;
   win = new BaseWindow({ width: b?.width || 1280, height: b?.height || 820, minWidth: 720, minHeight: 480, title: 'Account Desk', backgroundColor: '#141210', autoHideMenuBar: true, titleBarStyle: 'hidden', titleBarOverlay: overlay() });
+  identity();
   ui = new WebContentsView({ webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false } });
   win.contentView.addChildView(ui);
   fan = new WebContentsView({ webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, transparent: true } });

@@ -45,6 +45,12 @@
       "note.css",
       "note.js"
     ],
+    "extraResources": [
+      {
+        "from": "build/icon.ico",
+        "to": "desk2.ico"
+      }
+    ],
     "win": {
       "target": [
         "nsis"

@@ -69,14 +69,17 @@ jobs:
             $mb = (Get-Process -Name 'Account Desk' | Measure-Object -Property PrivateMemorySize64 -Sum).Sum / 1MB
             "WEIGHT $name processor {0:N1}% of one core, memory {1:N0} MB" -f (($b - $a) / 15 * 100), $mb
           }
+          # The released version first, so that Windows remembers the old icon, as it does on a real computer.
           foreach ($v in 'old', 'new') {
             Start-Process "$v/Account-Desk-Setup.exe" -ArgumentList '/S' -Wait
             $exe = (Get-ChildItem "$env:LOCALAPPDATA/Programs" -Recurse -Filter 'Account Desk.exe' | Select-Object -First 1).FullName
-            foreach ($id in 'a1', 'a2') {
-              Seed $id; $p = Start-Process $exe -PassThru; Start-Sleep 14
-              if ($p.HasExited) { throw 'The app closed by itself' }
-              Picture "$v-$id" ($id -ne 'a1')
-              if ($id -eq 'a1') { Weigh "$v in front"; $p.Refresh(); Add-Type -Namespace W -Name "U$v" -MemberDefinition '[DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int n);'; [void]("W.U$v" -as [type])::ShowWindow($p.MainWindowHandle, 6); Start-Sleep 3; Weigh "$v minimised" }
-              $p.Refresh(); [void]$p.CloseMainWindow(); Start-Sleep 4; Stop-Process -Name 'Account Desk' -Force -ErrorAction SilentlyContinue; Start-Sleep 2
+            Seed 'a1'; $p = Start-Process $exe -PassThru; Start-Sleep 14
+            if ($p.HasExited) { throw 'The app closed by itself' }
+            Picture "$v-a1" $true
+            if ($v -eq 'new') {
+              Weigh 'new'
+              foreach ($n in 2, 3) { (New-Object -ComObject WScript.Shell).AppActivate($p.Id); [System.Windows.Forms.SendKeys]::SendWait("^$n"); Start-Sleep 9; Picture "new-a$n" $true }
+              (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 3; Picture 'desktop' $false
             }
+            $p.Refresh(); [void]$p.CloseMainWindow(); Start-Sleep 4; Stop-Process -Name 'Account Desk' -Force -ErrorAction SilentlyContinue; Start-Sleep 2
           }
