@@ -1,0 +1,80 @@
+<!doctype html><meta charset=utf-8><style>
+@font-face{font-family:I;font-weight:700;src:url(Inter-Bold.otf)}@font-face{font-family:I;font-weight:600;src:url(Inter-SemiBold.otf)}
+*{margin:0;box-sizing:border-box}body{overflow:hidden;background:#0a0c12;font-family:I;color:#fff}#st{position:absolute;overflow:hidden;perspective:2600px}
+#st>*,.abs{position:absolute}#bg{inset:0}.cap span{display:inline-block;will-change:transform}.cap{font-weight:700;letter-spacing:-.025em;line-height:1.1}
+#win{width:1000px;height:1000px;transform-origin:0 0}#win img{position:absolute;width:1000px;height:1000px;left:0;top:0}
+#desk{background:#111}#desk img.w{position:absolute;width:100%;left:0}
+.bub{padding:20px 28px;border-radius:30px;font-weight:600;font-size:34px;line-height:1.25;color:#14120f;white-space:nowrap}
+#key{width:300px;height:190px}#key i{position:absolute;inset:0;border-radius:34px;background:#06070a}#key b{position:absolute;inset:0 0 22px;border-radius:32px;background:linear-gradient(#fbf7ef,#ddd6c8);color:#17130f;font-size:44px;padding:28px 34px}
+#toast{width:640px;background:#23262f;border:1px solid #434855;border-radius:22px;padding:24px 28px;box-shadow:0 30px 60px #0009}#toast small{display:flex;gap:12px;align-items:center;font:600 22px I;color:#c6cad4;margin-bottom:16px}#toast b{display:block;font-size:34px;letter-spacing:-.01em}#toast p{font:600 27px I;color:#c6cad4;margin-top:6px}
+.t{white-space:nowrap;text-align:center}
+</style><div id=st></div><script src=mark.js></script><script src=lines.js></script><script>
+const V=!location.search.includes('wide'),W=V?1080:1920,H=V?1920:1080,TOTAL=29.2,st=document.getElementById('st');st.style.width=W+'px';st.style.height=H+'px';
+const C={a1:'#ff8a6e',a2:'#ffd23f',a3:'#8fe0c0',a4:'#7cc6ff'},cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),pr=(t,a,b)=>cl((t-a)/(b-a)),io=x=>x<.5?4*x**3:1-(-2*x+2)**3/2,out=x=>1-(1-x)**4,lerp=(a,b,k)=>a+(b-a)*k;
+const mk=(html,p=st)=>{const d=document.createElement('div');d.innerHTML=html;const e=d.firstElementChild;p.append(e);return e};
+const uri={};for(const [k,c] of Object.entries(C))for(const l of['open','blink','left','right'])uri[k+l]='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(portrait(c,{look:l}));
+const face=(k,t,look='open',ph=0)=>uri[k+(((t+ph)%2.7)<.13?'blink':look)];const pool=Object.values(uri).map(u=>{const i=new Image;i.src=u;return i});
+// when things happen
+const B={p1:4.75,p2:5.25,typ:5.55,go:7.35,b0:7.45,b1:7.9,b2:9.6,rev:12.95,type:14.35,enter:15.55,away:16.35,min:17.0,toast:18.55,click:21.05,s2:21.95,s3:22.55,s4:23.15,end:23.95};
+window.TOTAL=TOTAL;window.B=B;
+// one centre for the pictures, one place for the words
+const CX=V?540:1330,CY=V?1130:540,K=V?1:.72;
+const bg=mk('<div id=bg></div>'),desk=mk('<div id=desk><img class=w src=palm.jpg></div>');
+const DW=V?1000:1040,DH=V?1000:860,DX=CX-DW/2,DY=CY-DH/2;Object.assign(desk.style,{left:DX+'px',top:DY+'px',width:DW+'px',height:DH+'px'});desk.querySelector('img').style.top=(V?-60:-110)+'px';
+const bar=mk('<div class=abs style="left:0;right:0;bottom:0;height:112px;background:#151821ee;display:flex;gap:26px;align-items:center;justify-content:center">'+['#3c4353','#3c4353','','#3c4353','#3c4353'].map(c=>c?`<i style="width:58px;height:58px;border-radius:14px;background:${c}"></i>`:'<i style="width:96px;height:96px"></i>').join('')+'</div>',desk);
+const win=mk('<div id=win></div>'),im={};for(const n of 'p0 p1 p2 p3 q0 q1 q2 q3 r1 t1 app-a1 app-a2 app-a3 app-a4'.split(' '))im[n]=mk(`<img src=${n}.png>`,win);
+const F1=mk('<img class=abs>'),F2=mk('<img class=abs>'),n1=mk('<div class=t style="font-weight:700">Claude</div>'),n2=mk('<div class=t style="font-weight:700">ChatGPT</div>');
+const b1=mk(`<div class=bub style="background:${C.a1}">Hey. What do you think?</div>`),b2=mk(`<div class=bub style="background:${C.a3}">I would change one thing.</div>`);
+const key=mk('<div id=key><i></i><b>Enter ↵</b></div>'),toast=mk('<div id=toast><small><img width=30 height=30>Account Desk</small><b>Work has an answer ready</b><p>Click to open it in Claude.</p></div>'),ico=mk('<img class=abs>'),one=mk('<div class=t style="background:#2fbf6b;border:4px solid #151821;border-radius:50%;width:46px;height:46px;font:700 24px/38px I">1</div>');
+const cur=mk('<svg width=64 height=64 viewBox="0 0 24 24"><path d="M5 2v17l4.6-4.3 3 6.6 3-1.3-3-6.5H19Z" fill="#fff" stroke="#111" stroke-width="1.4"/></svg>');
+const caps=Object.entries(LINES).filter(([n])=>n!=='end').map(([n,l],i,a)=>{const e=mk(`<div class=cap>${l.words.map(w=>`<span>${w[0]}</span>`).join(' ')}</div>`);Object.assign(e.style,V?{left:'70px',width:'940px',bottom:H-560+'px',fontSize:'84px',textAlign:'center'}:{left:'100px',width:'620px',top:'50%',translate:'0 -50%',fontSize:'78px'});return{e,l,off:{hook:3.75,ask:7.55,reply:12.95,you:16.6,away:21.35,all:23.9}[n]}});
+const E=[['Account Desk',V?116:104,700,LINES.end.at],['Free, for Windows',V?56:48,600,LINES.end.at+.75],['github.com/cyrusemma/Account-desk',V?46:40,700,LINES.end.at+1.7],['Unofficial app. Not made by Anthropic, OpenAI or Google.',V?28:24,600,LINES.end.at+2.1]].map(([s,z,w,a],i)=>{const e=mk(`<div class=t style="left:0;width:100%;font-size:${z}px;font-weight:${w};letter-spacing:-.02em;color:${['#fff','#d5d9e4','#ffd23f','#8d93a3'][i]}">${s}</div>`);e.style.top=(V?[1010,1165,1300,1420][i]:[590,725,835,945][i])+'px';return{e,a}});
+// camera: focus point in the window, scale, turn, and the part of the window that shows [left,top,right,bottom]
+const full=[0,0,1000,1000],pane=[264,38,1000,740],talk=[264,100,1000,450],foot=[264,680,1000,1000];
+const fs=V?.98:.92,ps=V?1.38:1.3;
+const cam=[[3.35,[500,-900],fs,-14,full],[4.5,[500,500],fs,0,full],[5.0,[500,480],fs*1.02,0,full],[6.1,[632,390],ps*.98,0,pane],[7.3,[632,392],ps,0,pane],[8.1,[632,V?365:275],ps*1.0,0,talk],[12.7,[632,V?365:275],ps*1.04,0,talk],[13.5,[632,V?880:790],ps,0,foot],[15.65,[632,V?880:790],ps*1.03,0,foot],[16.55,[500,500],V?.86:.76,0,full]];
+const camAt=t=>{let i=cam.findIndex(k=>k[0]>t);if(i===-1)return cam.at(-1);if(!i)return cam[0];const a=cam[i-1],b=cam[i],k=(b[0]-a[0]>1.4&&b[2]/a[2]<1.1&&b[2]/a[2]>.95)?pr(t,a[0],b[0]):io(pr(t,a[0],b[0]));return[0,a[1].map((v,j)=>lerp(v,b[1][j],k)),lerp(a[2],b[2],k),lerp(a[3],b[3],k),a[4].map((v,j)=>lerp(v,b[4][j],k))]};
+const show=(e,o)=>{e.style.visibility=o>.002?'visible':'hidden';e.style.opacity=o};
+const mixc=(a,b,k)=>{const h=x=>[1,3,5].map(i=>parseInt(x.slice(i,i+2),16));return h(a).map((v,i)=>Math.round(lerp(v,h(b)[i],k)))};
+const taskX=CX,taskY=DY+DH-56;
+window.renderAt=t=>{
+  // room colour follows the account
+  const seq=[[0,'a1'],[B.b2,'a3'],[B.rev,'a1'],[B.type,'a3'],[B.click,'a1'],[B.s2,'a2'],[B.s3,'a3'],[B.s4,'a4'],[LINES.end.at+.6,'a1'],[LINES.end.at+1.5,'a2'],[LINES.end.at+2.4,'a3'],[LINES.end.at+3.3,'a4']];let i=seq.findLastIndex(s=>s[0]<=t);const now=seq[i][1],c=mixc(C[seq[Math.max(0,i-1)][1]],C[now],out(pr(t,seq[i][0],seq[i][0]+.5)));
+  bg.style.background=`radial-gradient(circle at ${lerp(CX,W/2,io(pr(t,B.end,B.end+.85)))+Math.sin(t*.5)*60}px ${CY}px,rgb(${c.map(v=>v*.30|0)}) 0,rgb(${c.map(v=>v*.10+6|0)}) ${V?900:800}px,#0a0c12 ${V?1350:1250}px)`;
+  // the two of them
+  const S=(V?400:330),hx=V?235:200,land=io(pr(t,3.45,B.p1)),land2=io(pr(t,3.65,B.p2)),q=camAt(t),pt=(x,y)=>[CX+(x-q[1][0])*q[2],CY+(y-q[1][1])*q[2]];
+  for(const [f,n,b,sg,ld,k,card,a0,sp] of [[F1,n1,b1,-1,land,'a1',[319,231],0,[.9,2.0]],[F2,n2,b2,1,land2,'a3',[780,231],.25,[2.0,3.1]]]){
+    const e=out(pr(t,a0-.35,a0+.45)),talkN=pr(t,sp[0],sp[0]+.12)*(1-pr(t,sp[1]-.12,sp[1])),bob=Math.sin(t*2.1+sg)*8-Math.abs(Math.sin((t-sp[0])*9))*18*talkN,cd=pt(...card);
+    const x=lerp(CX+sg*hx+sg*(1-e)*500,cd[0],ld),y=lerp(CY+(V?90:60)+bob,cd[1],ld)-Math.sin(ld*Math.PI)*120,s=lerp(S,34*q[2],ld);
+    f.src=face(k,t,sg<0?'right':'left',sg*.5);Object.assign(f.style,{width:s+'px',left:x-s/2+'px',top:y-s/2+'px',rotate:sg*(1-e)*18-Math.sin(ld*Math.PI)*sg*14+'deg'});show(f,ld<1?1:0);
+    Object.assign(n.style,{left:x-200+'px',width:'400px',top:CY+(V?320:255)+'px',fontSize:(V?46:40)+'px'});show(n,e*(1-pr(t,3.4,3.6)));
+    const bk=out(pr(t,sp[0],sp[0]+.35));b.style.fontSize=(V?35:31)+'px';Object.assign(b.style,{top:CY-(V?235:200)+(1-bk)*40+(sg>0?-10:0)+'px',[sg<0?'left':'right']:(sg<0?CX-hx-S/2:W-(CX+hx+S/2))+'px',borderRadius:sg<0?'30px 30px 30px 6px':'30px 30px 6px 30px',filter:`blur(${(1-bk)*8}px)`});show(b,bk*(sg<0?1-pr(t,1.95,2.1):1-pr(t,3.4,3.6)))}
+  // the window
+  const mn=io(pr(t,B.min,B.min+.75)),op=out(pr(t,B.click,B.click+.65)),gone=io(pr(t,B.end,B.end+.7));let X=q[1],Z=q[2],R=q[4];let tx=CX,ty=CY-(t>B.enter+.1?46*io(pr(t,15.65,16.55)):0),o=t>3.35?1:0;
+  if(t>B.min&&t<B.click){Z=lerp(Z,.06,mn);tx=lerp(CX,taskX,mn);ty=lerp(ty,taskY,mn);o=1-pr(mn,.8,1)}else if(t>=B.click){const k=op*(1-gone);Z=lerp(.06,V?.82:.70,k)*(1+.012*(t-B.click)*(1-gone));const e0=io(pr(t,B.end,B.end+.85));tx=lerp(CX,lerp(taskX,W/2,e0),gone);ty=lerp(taskY,CY-46,op);ty=lerp(ty,lerp(taskY,V?760:350,e0),gone);o=pr(op,0,.1)*(1-pr(gone,.75,1))}
+  win.style.transform=`translate(${tx}px,${ty}px) rotateX(${q[3]}deg) scale(${Z}) translate(${-X[0]}px,${-X[1]}px)`;win.style.clipPath=`inset(${R[1]}px ${1000-R[2]}px ${1000-R[3]}px ${R[0]}px round 16px)`;show(win,o);
+  const s=t<B.p1?'p0':t<B.p2?'p1':t<B.typ?'p2':t<B.go?'p3':t<B.rev?'q0':t<B.type?'r1':t<B.enter?'t1':t<B.click?'app-a3':t<B.s2?'app-a1':t<B.s3?'app-a2':t<B.s4?'app-a3':'app-a4';
+  for(const n in im){im[n].style.clipPath='';im[n].style.transform='';im[n].style.zIndex=n===s?1:0;show(im[n],n===s?1:0)}
+  if(s==='p3'){show(im.p2,1);im.p2.style.zIndex=0;const n=Math.floor(pr(t,B.typ,B.typ+1.35)*47)/47;im.p3.style.clipPath=`inset(425px ${1000-304-lerp(0,340,n)}px 540px 300px)`;im.p2.style.zIndex=0;
+    if(n<1){show(im.p1,0)} const cover=n<=0?0:1;im.p2.style.filter='none';mask.style.width=lerp(450,110,n)+'px';mask.style.left=304+lerp(0,340,n)+'px'}show(mask,s==='p3'?1:0);
+  if(s==='q0')[['q1',[446,110,818,197],B.b0],['q2',[282,200,886,313],B.b1+.1],['q3',[378,317,982,430],B.b2]].forEach(([n,r,a],j)=>{const k=out(pr(t,a,a+.55));im[n].style.clipPath=`inset(${r[1]}px ${1000-r[2]}px ${1000-r[3]}px ${r[0]}px round 14px)`;im[n].style.transform=`translate(${(1-k)*[0,-90,90][j]}px,${(1-k)*50}px)`;im[n].style.zIndex=2;show(im[n],k)});
+  // Enter
+  const ki=out(pr(t,14.75,15.2)),press=pr(t,B.enter-.12,B.enter)*(1-pr(t,B.enter+.08,B.enter+.25)),ko=io(pr(t,15.75,16.1));key.style.left=CX-150+'px';key.style.top=CY+(V?195:245)+(1-ki)*260+ko*300+'px';key.lastChild.style.transform=`translateY(${press*18}px)`;show(key,ki*(1-ko));
+  // the desktop grows out of the window, and at the end folds into the icon
+  const dg=io(pr(t,B.away-.35,B.away+.55)),rad=lerp(40,28,dg),cut=(1-dg)*DW*.5,cv=(1-dg)*DH*.5;desk.style.clipPath=gone?`inset(${gone*DH*.5}px ${gone*DW*.5}px round ${28+gone*90}px)`:`inset(${cv}px ${cut}px round ${rad}px)`;desk.querySelector('img').style.transform=`scale(${1.12-.012*(t-16)})`;desk.style.translate=`${(W/2-CX)*gone}px ${((V?760:350)-CY)*gone}px`;show(desk,dg>0?1-pr(gone,.6,.85):0);
+  // taskbar icon, which becomes the ending
+  const E0=io(pr(t,B.end,B.end+.85)),big=V?440:360,sz=lerp(92,big,E0),ix=lerp(taskX,W/2,E0),iy=lerp(taskY,V?760:350,E0)+Math.sin(t*1.7)*6*E0,at=t<B.click?'a3':now;const look=t>24.9?['open','left','right','open'][Math.floor((t-24.9)/.8)%4]:t>B.toast&&t<B.click?'right':'open';
+  ico.src=face(at,t,look);Object.assign(ico.style,{width:sz+'px',left:ix-sz/2+'px',top:iy-sz/2+'px'});show(ico,t<B.end?pr(dg,.75,1):1);
+  const o1=out(pr(t,B.toast,B.toast+.3))*(1-pr(t,B.click,B.click+.2));Object.assign(one.style,{left:taskX+18+'px',top:taskY+4+'px',scale:o1});show(one,o1);
+  const tk=out(pr(t,B.toast,B.toast+.5)),tc=pr(t,B.click,B.click+.2),tz=V?1.32:1.12;toast.querySelector('img').src=uri.a1open;Object.assign(toast.style,{left:CX-320+(1-tk)*500+'px',top:CY+(V?150:110)-Math.sin(t)*3+'px',transform:`scale(${tz*(1-.04*pr(t,B.click-.1,B.click))})`});show(toast,tk*(1-tc));
+  // one pointer: picks, starts, types it in, opens the message
+  const P=[[4.1,CX+300,CY+500],[B.p1,...pt(430,240)],[B.p2,...pt(890,240)],[5.7,...pt(900,520)],[6.9,...pt(700,640)],[B.go,...pt(330,700)],[8,...pt(330,900)]],P2=[[13.4,CX+200,CY+400],[B.type,...pt(380,962)],[14.9,CX-500,CY+700]],P3=[[19.9,CX+420,CY-120],[B.click,CX+90,CY+(V?250:200)],[21.5,CX+260,CY+420]];
+  let co=0;for(const p of[P,P2,P3])if(t>=p[0][0]&&t<=p.at(-1)[0]){let j=p.findIndex(k=>k[0]>t);if(j<1)j=p.length-1;const a=p[j-1],b=p[j],k=io(pr(t,a[0],b[0]));cur.style.left=lerp(a[1],b[1],k)+'px';cur.style.top=lerp(a[2],b[2],k)+'px';co=pr(t,p[0][0],p[0][0]+.2)*(1-pr(t,p.at(-1)[0]-.3,p.at(-1)[0]))}
+  const cks=[B.p1,B.p2,B.go,B.type,B.click];cur.style.scale=1-.18*Math.max(...cks.map(a=>Math.max(0,1-Math.abs(t-a)/.12)));show(cur,co);
+  // words
+  for(const {e,l,off} of caps){const x=io(pr(t,off-.28,off));[...e.children].forEach((w,j)=>{const k=out(pr(t,l.words[j][1]-.08,l.words[j][1]+.34));w.style.opacity=k*(1-x);w.style.transform=`translateY(${(1-k)*34-x*26}px)`;w.style.filter=k<1||x>0?`blur(${(1-k)*12+x*10}px)`:''});e.style.visibility=t>l.at-.1&&t<off?'visible':'hidden'}
+  for(const {e,a} of E){const k=out(pr(t,a,a+.6));e.style.transform=`translateY(${(1-k)*34}px)`;e.style.filter=k<1?`blur(${(1-k)*12}px)`:'';show(e,k)}
+};
+const mask=mk('<div class=abs style="top:428px;height:26px;background:#1d2029;z-index:3"></div>',win);
+window.ready=Promise.all([document.fonts.load('700 20px I'),document.fonts.load('600 20px I'),...[...document.images,...pool].map(i=>i.decode().catch(()=>{}))]).then(()=>renderAt(0));
+</script>

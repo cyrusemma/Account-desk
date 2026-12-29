@@ -1,0 +1,6 @@
+// node render.js tall|wide stills t t t   |   node render.js tall|wide video
+const {chromium}=require('playwright'),fs=require('fs'),{spawn}=require('child_process');const [kind,mode,...ts]=process.argv.slice(2),wide=kind==='wide',sz=wide?{width:1920,height:1080}:{width:1080,height:1920},FPS=30;
+(async()=>{const b=await chromium.launch({args:['--allow-file-access-from-files']});const open=async()=>{const p=await b.newPage({viewport:sz});p.on('pageerror',e=>console.log('ERR',e.message));await p.goto('file://'+__dirname+'/ad.html'+(wide?'?wide':''));await p.evaluate(()=>ready);return p};
+const snap=async(p,t,path)=>{await p.evaluate(async t=>{renderAt(t);await Promise.all([...document.images].filter(i=>!i.complete).map(i=>i.decode().catch(()=>{})))},t);await p.screenshot({path,type:'jpeg',quality:mode==='video'?96:80})};
+fs.mkdirSync('f-'+kind+'-'+mode,{recursive:true});const jobs=mode==='video'?Array.from({length:Math.round(29.2*FPS)},(_,i)=>i).filter(i=>!ts[1]||(i>=+ts[0]&&i<=+ts[1])).map(i=>[i/FPS,`f-${kind}-video/${String(i).padStart(4,'0')}.jpg`]):ts.map(t=>[+t,`f-${kind}-stills/${t.padStart(5,'0')}.jpg`]);let n=0;
+await Promise.all(Array.from({length:2},async()=>{const p=await open();while(n<jobs.length){const [t,f]=jobs[n++];await snap(p,t,f)}}));await b.close()})();
