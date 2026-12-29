@@ -18,6 +18,8 @@ npm start
 
 Download `Account-Desk-Setup.exe` from the [latest release](https://github.com/cyrusemma/Account-desk/releases/latest) and open it. It installs for your Windows user only, adds a desktop shortcut and starts the app.
 
+**If Windows says "Windows protected your PC":** this is a free hobby project without a paid signing certificate, so Windows does not know who made it. Click **More info**, then **Run anyway**. Only do this with a file you downloaded from this project's own releases page. Windows normally asks once, not again when the app updates itself.
+
 Your accounts are kept in `%APPDATA%\Account Desk`, apart from the app itself, so installing a new version does not sign you out.
 
 After that, the app updates itself: it downloads a new release in the background and shows **Restart to update**. This works because the releases are public: the app holds no GitHub password.

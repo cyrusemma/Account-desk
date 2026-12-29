@@ -72,7 +72,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.check.outputs.tag }}
-        run: gh release create "$TAG" --target "$GITHUB_SHA" dist/Account-Desk-Setup.exe dist/Account-Desk-Setup.exe.blockmap dist/latest.yml --title "Account Desk ${TAG#v}" --generate-notes
+        run: gh release create "$TAG" --target "$GITHUB_SHA" dist/Account-Desk-Setup.exe dist/Account-Desk-Setup.exe.blockmap dist/latest.yml --title "Account Desk ${TAG#v}" --generate-notes --notes "**To install:** download \`Account-Desk-Setup.exe\` below and open it. If Windows says \"Windows protected your PC\", click **More info**, then **Run anyway**. Windows says this because this free project has no paid signing certificate."
 
   # Proves that people on the previous version really get this one.
   update:
