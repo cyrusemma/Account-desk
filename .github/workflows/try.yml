@@ -84,8 +84,9 @@ jobs:
             Seed 'a1'; $p = Start-Process $exe -PassThru; Start-Sleep 14
             if ($p.HasExited) { throw 'The app closed by itself' }
             Picture "$v-a1" $true
+            if ($v -eq 'old') { Weigh 'old, just opened'; Start-Sleep 20; Weigh 'old, settled' }
             if ($v -eq 'new') {
-              Weigh 'new'
+              Weigh 'new, just opened'; Start-Sleep 20; Weigh 'new, settled'; Weigh 'new, settled again'
               foreach ($n in 2, 3) { (New-Object -ComObject WScript.Shell).AppActivate($p.Id); [System.Windows.Forms.SendKeys]::SendWait("^$n"); Start-Sleep 9; Picture "new-a$n" $true }
               (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 3; Picture 'desktop' $false
             }
@@ -94,5 +95,9 @@ jobs:
           # A real notification. Windows takes its name and icon from the installed shortcut.
           (New-Object -ComObject Shell.Application).MinimizeAll()
           $t = Start-Process node -ArgumentList 'test/toast.js' -PassThru -NoNewWindow
-          foreach ($i in 1..4) { Start-Sleep $(if ($i -eq 1) { 14 } else { 2 }); Picture "toast$i" $false }
+          Start-Sleep 17; Picture 'toast1' $false
+          # This computer is on Do Not Disturb, so open the list of notifications: Windows key and N.
+          Add-Type -Namespace W -Name K -MemberDefinition '[DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, int f, IntPtr e);'
+          foreach ($k in @(0x5B, 0), @(0x4E, 0), @(0x4E, 2), @(0x5B, 2)) { [W.K]::keybd_event($k[0], 0, $k[1], [IntPtr]::Zero) }
+          Start-Sleep 3; Picture 'toast2' $false
           $t.WaitForExit(40000) | Out-Null
