@@ -77,7 +77,7 @@ await u.click('#add');await u.click('[data-s=chatgpt]');await W(4600);assert.dee
 assert.equal(await u.locator('#list li:has(button)').nth(2).locator('img.m').count(),1);assert.equal(await u.locator('#list li:has(button)').nth(0).locator('img.m').count(),0);
 assert.deepEqual(await u.locator('#list .sec').allInnerTexts(),['Claude','ChatGPT']);
 await u.click('#add');await u.click('[data-s=claude]');await W(500);assert.deepEqual(await names(),['Person One','Herbert','New account','Person Three']);await u.locator('#list button').nth(2).focus();await u.keyboard.press('Alt+ArrowDown');await W(200);assert.deepEqual(await names(),['Person One','Herbert','New account','Person Three']);
-await a.evaluate(({dialog})=>{dialog.showMessageBox=async()=>({response:1})});await edit();await u.click('#del');await W(500);await u.locator('#list button').nth(2).click();await W(300);
+await a.evaluate(({dialog})=>{dialog.showMessageBox=async()=>({response:1})});await edit();await u.click('#del');await u.waitForFunction(()=>s.accounts.length===3);await W(300);await u.locator('#list button').nth(2).click();await W(300);
 await link('https://claude.ai/chat/12345678');assert.match(await u.innerText('#lerr'),/not a chatgpt.com link/);await u.click('#l .x');
 await u.click('#dbtn');await W(900);assert.match(await card(2),/ChatGPT, three@example.com[\s\S]*Trip ideas/);
 assert.doesNotMatch(fs.readFileSync(S+'ud/accounts.json','utf8'),/SECRET/);await a.evaluate(({dialog})=>{dialog.showMessageBox=async()=>({response:1})});await u.click('#dbtn');await W(400);await edit();await u.click('#del');await W(500);
@@ -126,7 +126,7 @@ await u.click('#nest');await W(400);await fan.click('[aria-label="Show sidebar"]
 await u.click('#slp');await W(200);assert.match(await u.innerText('#msg'),/asleep/);await u.click('#act');await W(300);
 await a.close();a=await start();u=await find(a,x=>x.includes('ui.html'));await u.waitForTimeout(1500);assert.equal(await u.evaluate(()=>document.querySelector('aside').offsetWidth),300);await list('restart:','Person One / one@example.com','Herbert / two@example.com');assert.equal(await u.evaluate(()=>[document.body.style.getPropertyValue('--c'),document.getElementById('pat').dataset.p].join()),'#8fe0c0,waves');
 for(const n of [0,1]){await u.locator('#list button').nth(n).click();await u.waitForTimeout(400)}assert.deepEqual((await views(a)).flat().sort(),['cookie:[who=one]undefinedundefined','cookie:[who=two]undefinedundefined']);console.log('ok   logins stay separate');
-await a.evaluate(({dialog})=>{dialog.showMessageBox=async()=>({response:1})});await edit();await u.click('#del');await u.waitForTimeout(500);await list('removed:','Person One / one@example.com');
+await a.evaluate(({dialog})=>{dialog.showMessageBox=async()=>({response:1})});await edit();await u.click('#del');await u.waitForFunction(()=>s.accounts.length===1);await list('removed:','Person One / one@example.com');
 await a.close();
 fs.rmSync(S+'ud',{recursive:true,force:true,maxRetries:10,retryDelay:300});fs.mkdirSync(S+'ud/Partitions/acc1',{recursive:true});fs.writeFileSync(S+'ud/accounts.json',JSON.stringify({accounts:['acc1','acc2'].map(id=>({id,name:'Old'})),active:'acc1'}));
 a=await start();u=await find(a,x=>x.includes('ui.html'));await u.waitForTimeout(800);await list('from v1:','My account / Not signed in yet');
