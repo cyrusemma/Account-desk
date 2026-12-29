@@ -63,6 +63,12 @@ What to know about Talk: what one AI says goes to the next AI's company, so be c
 
 **The taskbar icon** takes the colour of the account you are in, with the service's logo on a small badge. It blinks when you switch, looks around while an answer is being written, and shows how many answers are ready. You can switch this off in Settings, Look, Movement. The pictures are drawn once and then only swapped, so this is light work.
 
+**When an answer is ready** and you are in another program, Windows shows a notification. Click it to go to that account. It names the account and never shows what the answer says.
+
+**Find on page** (Ctrl+F) searches the open chat. Enter goes to the next match, Shift+Enter to the one before. It finds what the page has loaded, so in a very long chat scroll up first to load the older messages.
+
+**Back up your setup** in Settings, General. It saves your account names, colours, notes, pictures, order and settings to a file, and loads them on another computer. Logins are never in the file, so you sign in again there. Loading adds to what you have and removes nothing.
+
 **Kind to small computers.** Each open account is a whole web page in memory, so an account you have not used for 30 minutes goes to sleep and wakes where you left it. It stays awake while it writes, has an answer you have not seen, plays sound, or holds something you typed. When memory runs low this happens after 10 minutes. You can change it in Settings, General. In the background the app looks at your chats less often, and on a computer without working graphics hardware the animations stay off by themselves. It needs Windows 10 or 11, 64-bit.
 
 **Clips** (Ctrl+Shift+K) holds text you want to carry from one account to another. Copy something in a chat and press **Keep**. Then open another account, choose one or more clips and paste them, or drag one in. The app only looks at the clipboard right after you copy inside an account, keeps nothing unless you ask, and never presses send. Kept clips are encrypted by Windows and stay on this computer.

@@ -1,12 +1,12 @@
 // Account Desk: one window, one isolated browser session per Claude account.
-const { app, BaseWindow, WebContentsView, Menu, ipcMain, session, shell, dialog, systemPreferences, screen, clipboard, safeStorage, nativeImage } = require('electron');
+const { app, BaseWindow, WebContentsView, Menu, ipcMain, session, shell, dialog, systemPreferences, screen, clipboard, safeStorage, nativeImage, Notification } = require('electron');
 const os = require('os');
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
 const crypto = require('crypto');
 const Talk = require('./talk');
-const { WALL, nextLive, cleanClips, tidyTitle, PANEL, hostOf, cleanSite, cleanLast, fanSpots, SERVICES, belongs, cleanIcon, isWeb, cleanAccount: clean, cleanBrief, mergeBrief, cleanLook, THEMES, findWho, label, reorder, grouped, cleanWidth, COLORS, PATTERNS, NARROW, SNAP } = require('./lib');
+const { packSetup, unpackSetup, WALL, nextLive, cleanClips, tidyTitle, PANEL, hostOf, cleanSite, cleanLast, fanSpots, SERVICES, belongs, cleanIcon, isWeb, cleanAccount: clean, cleanBrief, mergeBrief, cleanLook, THEMES, findWho, label, reorder, grouped, cleanWidth, COLORS, PATTERNS, NARROW, SNAP } = require('./lib');
 
 // These can only be overridden when running from source, for tests.
 const fake = v => !app.isPackaged && process.env[v];
@@ -157,7 +157,7 @@ function go(id, url) {
   spring(false);
   const moved = state.active !== id || !!page;
   const from = state.active, fly = moved && !page && from !== id && ['dust', 'pixels', 'fade'].includes(state.look.swoosh) && state.look.motion && !calm() && views.has(from) && !views.get(from).failed;
-  unswoosh();
+  unswoosh(); untell(id); if (from !== id) unfind();
   used.set(from, Date.now()); used.set(id, Date.now());
   state.active = id; page = ''; if (live.get(id)?.done) live.set(id, { ...live.get(id), done: false });
   let v = views.get(id);
@@ -170,6 +170,7 @@ function go(id, url) {
     // A copy can come from the keyboard or from a page's own copy button, so look right after either.
     wc.on('before-input-event', (_e, i) => { if (i.type === 'keyDown' && (i.control || i.meta) && /^[cx]$/i.test(i.key)) copied(id); });
     wc.on('input-event', (_e, i) => { if (i.type === 'mouseUp') copied(id); });
+    wc.on('found-in-page', (_e, r) => { if (id === state.active && finding) ui.webContents.send('found', { at: r.activeMatchOrdinal, of: r.matches }); });
     wc.on('did-start-loading', push);
     wc.on('did-stop-loading', () => { push(); identify(id); brief(id); recent(id); });
     wc.on('did-navigate-in-page', () => { identify(id); brief(id); recent(id); });
@@ -273,11 +274,64 @@ async function lookAround() {
       if (!now || views.get(id) !== v) return;
       const old = live.get(id), next = nextLive(old, now, id === state.active && !page && !away);
       live.set(id, next);
+      // A page nobody looks at runs slowly. While one is writing it may go at full speed, so we notice the end on time.
+      if (!!old?.busy !== next.busy && !(talk && LIVE.includes(talk.phase) && talk.chain.includes(id))) wc.setBackgroundThrottling(!next.busy);
+      if (next.done && !old?.done) tell(id);
       if (!old || ['busy', 'done', 'text', 'mine'].some(k => old[k] !== next[k])) changed = true;
     }));
     if (changed) push();
   } finally { looking = false; }
   wiggle();
+}
+// A Windows notification when an answer is ready, only while you are in another program. It never shows what the answer says,
+// because notifications can appear on a locked screen.
+const told = new Map();
+function untell(id) { const n = told.get(id); told.delete(id); n?.close(); }
+function tell(id) {
+  if (!away || !state.look.tell || !Notification.isSupported()) return;
+  untell(id);
+  const inTurn = talk && LIVE.includes(talk.phase) && talk.chain.includes(id);
+  const n = new Notification({ title: `${nameOf(id)} has an answer ready`, body: inTurn ? 'Click to go on with your Talk.' : `Click to open it in ${SERVICES[acc(id).service].name}.` });
+  n.on('click', () => { if (!win || win.isDestroyed()) return; told.delete(id); if (win.isMinimized()) win.restore(); win.show(); win.focus(); if (inTurn && talk) { if (page !== 'talk') turn('talk'); } else go(id); });
+  n.on('close', () => { if (told.get(id) === n) told.delete(id); });
+  told.set(id, n); n.show();
+}
+// Find on page. The box is in the title bar; the page does the searching and marks what it finds.
+let finding = '';
+function find(text, back) {
+  const wc = views.get(state.active)?.webContents; text = String(text ?? '').slice(0, 200);
+  if (!wc || wc.isDestroyed() || page) return;
+  if (!text) { finding = ''; wc.stopFindInPage('clearSelection'); ui.webContents.send('found', null); return; }
+  wc.findInPage(text, { forward: back !== true, findNext: text !== finding }); finding = text;
+}
+function unfind(focus) {
+  const wc = views.get(state.active)?.webContents; finding = '';
+  if (!wc || wc.isDestroyed()) return;
+  wc.stopFindInPage('keepSelection'); if (focus === true && !page) wc.focus();
+}
+function findBar() { if (page || !views.has(state.active) || views.get(state.active).failed) return; ui.webContents.focus(); ui.webContents.send('find'); }
+// Backup: how your desk looks, in one file, for a new computer. Logins stay here, inside Windows, and cannot be copied.
+async function backup() {
+  const r = await dialog.showSaveDialog(win, { title: 'Save your setup', defaultPath: path.join(app.getPath('documents'), 'Account Desk setup.json'), filters: [{ name: 'Account Desk setup', extensions: ['json'] }] });
+  if (r.canceled || !r.filePath) return '';
+  try { fs.writeFileSync(r.filePath, JSON.stringify(packSetup(state), null, 2)); } catch (e) { return 'It could not be saved there. ' + e.message; }
+  return `Saved ${state.accounts.length} ${state.accounts.length === 1 ? 'account' : 'accounts'} to ${path.basename(r.filePath)}. Copy that file to your new computer.`;
+}
+async function restore() {
+  if (talk && LIVE.includes(talk.phase)) return 'Stop your Talk first.';
+  const r = await dialog.showOpenDialog(win, { title: 'Load a setup', properties: ['openFile'], filters: [{ name: 'Account Desk setup', extensions: ['json'] }] });
+  if (r.canceled || !r.filePaths?.[0]) return '';
+  let got = null;
+  try { if (fs.statSync(r.filePaths[0]).size < 80e6) got = unpackSetup(JSON.parse(fs.readFileSync(r.filePaths[0], 'utf8')), state, i => 'acc' + Date.now().toString(36) + i.toString(36)); } catch {}
+  if (!got || !(got.added + got.updated)) return 'That file is not an Account Desk setup.';
+  const parts = [got.added && `${got.added} added`, got.updated && `${got.updated} already here, with the saved name, colour and note`].filter(Boolean).join(', ');
+  const q = await dialog.showMessageBox(win, { type: 'question', buttons: ['Cancel', 'Load setup'], defaultId: 1, cancelId: 0, message: 'Load this setup?', detail: `Accounts: ${parts}. Your theme and settings change to the saved ones. No account is removed, and you stay signed in where you are now.` });
+  if (q.response !== 1) return '';
+  if (got.dropped) sleep(got.dropped);
+  Object.assign(state, { accounts: got.accounts, look: got.look, width: got.width, narrow: got.narrow });
+  if (!acc(state.active)) state.active = state.accounts[0]?.id || '';
+  buttons(); save(); layout(); push();
+  return `Loaded. ${parts}.` + (got.added ? ' Open each new account and sign in once.' : '');
 }
 // Every open account is a whole web page in memory. One you have not used for a while is put to sleep, and wakes where you left it.
 // It is left alone while it writes, has an answer you have not seen, plays sound, is in a Talk, or holds something you have typed.
@@ -558,7 +612,7 @@ function spring(open, focus) {
 
 function handle(name, fn) {
   // Only the app's own sidebar and bubbles may call these, never a web page.
-  ipcMain.handle(name, (e, ...a) => { if (!(e.sender === ui.webContents && e.senderFrame?.url === UI) && !(e.sender === fan.webContents && e.senderFrame?.url === FAN) && !(e.sender === fx.webContents && e.senderFrame?.url === FX && name === 'fx') && !(e.sender === pop.webContents && e.senderFrame?.url === NOTE && ['ready', 'keep', 'dismiss'].includes(name)) || (/^talk/.test(name) && e.sender !== ui.webContents)) throw new Error('Not allowed'); return fn(...a); });
+  ipcMain.handle(name, (e, ...a) => { if (!(e.sender === ui.webContents && e.senderFrame?.url === UI) && !(e.sender === fan.webContents && e.senderFrame?.url === FAN) && !(e.sender === fx.webContents && e.senderFrame?.url === FX && name === 'fx') && !(e.sender === pop.webContents && e.senderFrame?.url === NOTE && ['ready', 'keep', 'dismiss'].includes(name)) || (/^(talk|find|unfind|backup|restore)/.test(name) && e.sender !== ui.webContents)) throw new Error('Not allowed'); return fn(...a); });
 }
 handle('ready', () => push());
 handle('go', id => go(String(id)));
@@ -567,7 +621,7 @@ handle('dashboard', dashboard);
 handle('settings', settings);
 handle('talkPage', talkPage); handle('talkStart', talkStart); handle('talkPlace', talkPlace); handle('talkStop', talkStop);
 handle('talkClear', () => { if (talk && !LIVE.includes(talk.phase)) { talk = null; push(); } });
-handle('fx', fxSays); handle('face', dress);
+handle('fx', fxSays); handle('face', dress); handle('find', find); handle('unfind', () => unfind(true)); handle('backup', backup); handle('restore', restore);
 handle('clips', shelf); handle('keep', keepNote); handle('dismiss', dismiss); handle('pasteClips', pasteClips);
 handle('copyClip', async id => { const c = clips.find(c => c.id === id); if (c) await writeClip(c.text); });
 handle('dropClip', id => { clips = id === 'all' ? [] : clips.filter(c => c.id !== id); saveClips(); push(); });
@@ -658,6 +712,7 @@ function menu() {
     { role: 'editMenu' },
     { label: 'Page', submenu: [
       { label: 'Reload', accelerator: 'CmdOrCtrl+R', click: reload },
+      { label: 'Find on page', accelerator: 'CmdOrCtrl+F', click: findBar },
       { label: 'Back', accelerator: 'Alt+Left', click: () => views.get(state.active)?.webContents.navigationHistory.goBack() },
       { label: 'Zoom in', accelerator: 'CmdOrCtrl+=', click: () => zoom(.5) },
       { label: 'Zoom out', accelerator: 'CmdOrCtrl+-', click: () => zoom(-.5) }] },
@@ -688,7 +743,7 @@ function create() {
   }
   win.on('resize', () => { unswoosh(); layout(); });
   win.on('blur', () => { away = true; spring(false); push(); });
-  win.on('focus', () => { away = false; readClip().then(t => { seen = t; }); push(); });
+  win.on('focus', () => { away = false; untell(state.active); readClip().then(t => { seen = t; }); push(); });
   win.on('close', () => { if (!win.isMaximized() && !win.isMinimized()) state.bounds = win.getBounds(); save(); });
   clearInterval(lookTimer); lookTimer = setInterval(lookAround, 2000); clearInterval(restTimer); restTimer = setInterval(rest, NAP);
   win.on('closed', () => { clearInterval(lookTimer); clearInterval(restTimer); clearTimeout(blinks); blinks = null; faces = null; clearInterval(talkTimer); talkRun++; talk = null; clearInterval(glide); clearInterval(watch); clearTimeout(hiding); clearTimeout(swooshTimer); fan.webContents.close(); fx.webContents.close(); clearTimeout(noteTimer); pop.webContents.close(); for (const v of views.values()) v.webContents.close(); views.clear(); ui.webContents.close(); win = null; });
@@ -696,6 +751,8 @@ function create() {
   if (state.active) go(state.active);
 }
 
+// Windows shows notifications under the name and icon of the shortcut with this same identity.
+app.setAppUserModelId('desk.account.app');
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });

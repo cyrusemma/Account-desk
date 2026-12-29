@@ -40,7 +40,15 @@ jobs:
     needs: installer
     runs-on: windows-latest
     timeout-minutes: 15
+    env:
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
     steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: |
+          npm ci
+          npm i --no-save playwright@1.63.0
       - uses: actions/download-artifact@v4
         with: { name: Account-Desk-test-installer, path: new }
       - name: Try the released version, then this one
@@ -83,3 +91,8 @@ jobs:
             }
             $p.Refresh(); [void]$p.CloseMainWindow(); Start-Sleep 4; Stop-Process -Name 'Account Desk' -Force -ErrorAction SilentlyContinue; Start-Sleep 2
           }
+          # A real notification. Windows takes its name and icon from the installed shortcut.
+          (New-Object -ComObject Shell.Application).MinimizeAll()
+          $t = Start-Process node -ArgumentList 'test/toast.js' -PassThru -NoNewWindow
+          foreach ($i in 1..4) { Start-Sleep $(if ($i -eq 1) { 14 } else { 2 }); Picture "toast$i" $false }
+          $t.WaitForExit(40000) | Out-Null

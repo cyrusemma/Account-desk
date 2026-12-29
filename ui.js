@@ -118,7 +118,7 @@ function settings() {
   if (!$('th').firstChild) themes();
   [...$('th').children].forEach((b, i) => b.setAttribute('aria-pressed', s.look.theme === Object.keys(THEMES)[i]));
   $('gl').hidden = s.look.theme !== 'glass'; $('frost').setAttribute('aria-pressed', !s.look.clear); $('clear').setAttribute('aria-pressed', s.look.clear);
-  $('mo').checked = s.look.motion; $('bu').checked = s.look.buddy; $('re').checked = s.look.rest; $('rs').checked = s.look.resume; $('fa').checked = s.look.face; $('hi').checked = s.look.hints;
+  $('mo').checked = s.look.motion; $('bu').checked = s.look.buddy; $('re').checked = s.look.rest; $('rs').checked = s.look.resume; $('fa').checked = s.look.face; $('te2').checked = s.look.tell; $('hi').checked = s.look.hints;
   for (const b of $('np').children) b.setAttribute('aria-pressed', +b.dataset.m === s.look.nap);
   for (const b of $('cs').children) b.setAttribute('aria-pressed', b.dataset.m === s.look.clips);
   for (const b of $('sm').children) { b.setAttribute('aria-pressed', b.dataset.m === s.look.swoosh); b.disabled = !s.look.motion; }
@@ -217,6 +217,8 @@ document.querySelectorAll('[data-side]').forEach(b => b.onclick = () => desk.sid
 $('ck').onclick = async () => { $('chk').textContent = 'Checking…'; $('chk').textContent = await desk.check(); };
 $('cb').onclick = $('cx').onclick = () => desk.clips(); $('cp').onclick = () => put(picked); $('ca').onclick = async () => tell(await desk.addClip() || 'Added.');
 $('cz').onclick = () => { if ($('cz').dataset.sure) { delete $('cz').dataset.sure; $('cz').textContent = 'Clear all'; desk.dropClip('all'); } else { $('cz').dataset.sure = 1; $('cz').textContent = 'Press again to clear'; setTimeout(() => { delete $('cz').dataset.sure; $('cz').textContent = 'Clear all'; }, 3000); } };
+$('te2').onchange = () => desk.look({ tell: $('te2').checked });
+$('bks').onclick = async () => { $('bkm').textContent = await desk.backup(); }; $('bkl').onclick = async () => { $('bkm').textContent = await desk.restore(); };
 $('fa').onchange = () => desk.look({ face: $('fa').checked }); $('np').onclick = e => { if (e.target.dataset.m) desk.look({ nap: +e.target.dataset.m }); };
 $('cs').onclick = e => { if (e.target.dataset.m) desk.look({ clips: e.target.dataset.m }); };
 $('clips').ondragover = e => { if ([...e.dataTransfer.types].includes('text/plain')) { e.preventDefault(); $('clips').classList.add('over'); } }; $('clips').ondragleave = () => $('clips').classList.remove('over');
@@ -267,6 +269,12 @@ grip.onpointermove = e => { if (pulling) desk.width(e.clientX); };
 grip.onpointerup = grip.onpointercancel = e => { if (!pulling) return; pulling = false; grip.classList.remove('on'); desk.width(s.narrow ? 0 : s.width, true); };
 grip.ondblclick = () => desk.toggle();
 grip.onkeydown = e => { if (e.key === 'ArrowLeft') desk.width((s.narrow ? 0 : s.width) - 20, true); if (e.key === 'ArrowRight') desk.width(s.narrow ? 200 : s.width + 20, true); };
-desk.onState(n => { const nar = n.narrow && !s?.narrow; if (s && n.active !== s.active) show(); s = n; if (editing && (!s.set || !s.accounts.some(a => a.id === editing))) unform(); if (nar || n.tuck) show(); draw(); });
+// Find on page: the box sits in the title bar, above whichever account is open.
+const unfind = quiet => { if ($('fb').hidden) return; $('fb').hidden = true; document.body.classList.remove('finding'); $('fn').textContent = ''; if (!quiet) desk.unfind(); };
+desk.onFind(() => { $('fb').hidden = false; document.body.classList.add('finding'); $('fq').focus(); $('fq').select(); if ($('fq').value) desk.find($('fq').value); });
+desk.onFound(r => { $('fn').textContent = !r ? '' : r.of ? `${r.at} of ${r.of}` : 'Not found'; });
+$('fq').oninput = () => desk.find($('fq').value); $('fb').onsubmit = e => { e.preventDefault(); desk.find($('fq').value); }; $('fup').onclick = () => desk.find($('fq').value, true); $('fz').onclick = () => unfind();
+$('fb').onkeydown = e => { if (e.key === 'Escape') { e.stopPropagation(); unfind(); } if (e.key === 'Enter' && e.shiftKey) { e.preventDefault(); desk.find($('fq').value, true); } };
+desk.onState(n => { if (s && (n.active !== s.active || n.dash || n.set || n.talking)) unfind(true); const nar = n.narrow && !s?.narrow; if (s && n.active !== s.active) show(); s = n; if (editing && (!s.set || !s.accounts.some(a => a.id === editing))) unform(); if (nar || n.tuck) show(); draw(); });
 setupDash(); setupTalk();
 desk.ready();

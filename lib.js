@@ -20,7 +20,7 @@ const CLIPS = 60, PANEL = 320;
 const cleanClips = list => (Array.isArray(list) ? list : []).filter(c => typeof c?.text === 'string' && c.text.trim() && /^[a-z0-9]{1,40}$/.test(c.id || '')).slice(0, CLIPS)
   .map(c => ({ id: c.id, text: c.text.slice(0, 200000), at: Number(c.at) || 0, account: String(c.account || '').slice(0, 40), label: String(c.label || '').slice(0, 80), kind: String(c.kind || '').slice(0, 80), color: readable(c.color) || '#d8d2c8', title: String(c.title || '').slice(0, 120), url: isWeb(c.url) ? c.url.slice(0, 500) : '' }));
 const SWITCH = ['dust', 'pixels', 'fade', 'glide', 'none'];
-const cleanLook = l => ({ tint: readable(l?.tint), clear: l?.clear === true, swoosh: SWITCH.includes(l?.swoosh) ? l.swoosh : 'dust', rest: l?.rest !== false, resume: l?.resume === true, hints: l?.hints !== false, clips: ['ask', 'auto', 'off'].includes(l?.clips) ? l.clips : 'ask', theme: Object.hasOwn(THEMES, l?.theme) ? l.theme : 'bold', motion: l?.motion !== false, buddy: l?.buddy !== false, face: l?.face !== false, nap: [0, 30, 120].includes(l?.nap) ? l.nap : 30 });
+const cleanLook = l => ({ tint: readable(l?.tint), clear: l?.clear === true, swoosh: SWITCH.includes(l?.swoosh) ? l.swoosh : 'dust', rest: l?.rest !== false, resume: l?.resume === true, hints: l?.hints !== false, clips: ['ask', 'auto', 'off'].includes(l?.clips) ? l.clips : 'ask', theme: Object.hasOwn(THEMES, l?.theme) ? l.theme : 'bold', motion: l?.motion !== false, buddy: l?.buddy !== false, face: l?.face !== false, tell: l?.tell !== false, nap: [0, 30, 120].includes(l?.nap) ? l.nap : 30 });
 const parse = u => { try { return new URL(u); } catch { return null; } };
 const isWeb = u => parse(u)?.protocol === 'https:';
 // Everything the app knows about a service lives here. To add another one, add a block.
@@ -155,4 +155,21 @@ function nextLive(old, now, watching) {
   const same = was.url === url || !/[\w-]{8,}\/?$/.test(was.url);
   return { busy: false, done: !watching && (was.done || (was.busy && same)), quiet: 0, text, mine: !!now.mine, url };
 }
-module.exports = { WALL, nextLive, cleanClips, tidyTitle, PANEL, readable, hostOf, cleanSite, cleanLast, fanSpots, THEMES, cleanLook, cleanBrief, mergeBrief, NARROW, SNAP, cleanWidth, reorder, grouped, PATTERNS, findWho, label, COLORS, isWeb, SERVICES, belongs, cleanIcon, cleanAccount };
+// A backup holds how your desk looks: names, colours, notes, order and settings. Never a login, a chat title or a clip.
+const packSetup = s => ({ app: 'Account Desk', backup: 1, accounts: s.accounts.map(a => ({ service: a.service, site: a.site, name: a.name || a.who || a.email, note: a.note, color: a.color, pattern: a.pattern, badge: a.badge, photo: a.photo })), look: s.look, width: s.width, narrow: s.narrow });
+// Puts a backup into the desk you have now. An account with the same service and name keeps its login and gets the saved look; the rest are added.
+// Nothing is removed, except the empty account a new install starts with. Returns null when the file is not a backup.
+function unpackSetup(file, now, newId) {
+  if (file?.app !== 'Account Desk' || file.backup !== 1 || !Array.isArray(file.accounts)) return null;
+  const blank = now.accounts.length === 1 && !['name', 'who', 'email', 'note'].some(k => now.accounts[0][k]), left = blank ? [] : [...now.accounts], placed = [];
+  const key = (service, site, name) => [service, service === 'other' ? hostOf(cleanSite(site)) : '', String(name || '').trim().toLowerCase()].join('|');
+  let added = 0;
+  for (const b of file.accounts.slice(0, 60)) {
+    const i = left.findIndex(a => [a.name, a.who, a.email].some(n => n && key(a.service, a.site, n) === key(b?.service, b?.site, b?.name))), old = i < 0 ? null : left.splice(i, 1)[0];
+    if (!Object.hasOwn(SERVICES, b?.service)) continue;
+    const a = cleanAccount({ ...(old || { id: newId(placed.length), service: b.service, site: b.site }), name: old && !old.name ? '' : b.name, note: b.note, color: b.color, pattern: b.pattern, badge: b.badge, photo: b.photo });
+    if (a) { placed.push(a); if (!old) added++; } else if (old) left.unshift(old);
+  }
+  return { accounts: grouped([...placed, ...left]), look: cleanLook(file.look), width: cleanWidth(file.width), narrow: !!file.narrow, added, updated: placed.length - added, dropped: blank && placed.length ? now.accounts[0].id : '' };
+}
+module.exports = { packSetup, unpackSetup, WALL, nextLive, cleanClips, tidyTitle, PANEL, readable, hostOf, cleanSite, cleanLast, fanSpots, THEMES, cleanLook, cleanBrief, mergeBrief, NARROW, SNAP, cleanWidth, reorder, grouped, PATTERNS, findWho, label, COLORS, isWeb, SERVICES, belongs, cleanIcon, cleanAccount };
