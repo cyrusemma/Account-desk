@@ -1,9 +1,10 @@
 // How the page you leave makes way for the next one. It works on a picture of the old page, which only exists in memory for that moment.
+//   ripple  a wave spreads from the account you clicked, bending the old page as it passes, and the new page is behind it
 //   dust    the picture turns into thousands of very tiny specks that blow away
 //   pixels  the picture turns into bigger and bigger squares, which then drop out
 //   fade    the picture simply fades
-// Dust and pixels are drawn by the graphics card (WebGL). If that is not available, the picture fades instead.
-const c = document.getElementById('c'), im = document.getElementById('i'), LONG = { dust: 1000, pixels: 700, fade: 320 };
+// Ripple, dust and pixels are drawn by the graphics card (WebGL). If that is not available, the picture fades instead.
+const c = document.getElementById('c'), im = document.getElementById('i'), LONG = { ripple: 780, dust: 1000, pixels: 700, fade: 320 };
 const RAND = 'float rnd(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }';
 
 const DUST = [`precision highp float; attribute float n; uniform vec2 size; uniform float step, cols, k, dpr; varying vec2 uv; varying float a, loose, r;
@@ -39,20 +40,36 @@ void main() {
   gl_FragColor = vec4(col, 1.0);
 }`];
 
+const RIPPLE = [PIXELS[0],
+`precision highp float; uniform sampler2D pic; uniform vec2 size; uniform float k, dpr, at; uniform vec3 tint; varying vec2 uv;
+void main() {
+  vec2 p = uv * size, from = vec2(0.0, at * size.y), d = p - from; float far = length(d);
+  float reach = length(vec2(size.x, max(at, 1.0 - at) * size.y)), wide = 130.0 * dpr;
+  // The wave front. Its edge wobbles a little, as water does.
+  float front = k * (reach + wide * 1.6) - wide * .3 + sin(atan(d.y, d.x + 1.0) * 7.0 + k * 9.0) * 9.0 * dpr * k, x = (far - front) / wide;
+  if (x < 0.0) { float glow = exp(x * 9.0) * .5 * (1.0 - k); gl_FragColor = vec4(vec3(glow), glow); return; }
+  float bend = x < 1.0 ? sin(x * 3.14159) * (1.0 - x) : 0.0;
+  vec2 way = d / max(far, 1.0), q = clamp((p - way * bend * 58.0 * dpr) / size, 0.0, 1.0);
+  vec3 col = texture2D(pic, q).rgb;
+  float rim = smoothstep(.10, 0.0, x), lip = x < 1.0 ? sin(x * 6.28318) * (1.0 - x) : 0.0;
+  col += lip * .10; col = mix(col, mix(tint, vec3(1.0), .55), rim * .75);
+  gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0) * smoothstep(0.0, .02, x);
+}`];
+
 let gl = null; const made = {};
 function program(how) {
   gl ||= c.getContext('webgl', { alpha: true, antialias: false, premultipliedAlpha: true, preserveDrawingBuffer: false });
   if (!gl || gl.isContextLost()) return null;
   if (made[how]) return made[how];
   const p = gl.createProgram();
-  (how === 'dust' ? DUST : PIXELS).forEach((src, i) => { const s = gl.createShader(i ? gl.FRAGMENT_SHADER : gl.VERTEX_SHADER); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(s)); gl.attachShader(p, s); });
+  ({ dust: DUST, pixels: PIXELS, ripple: RIPPLE })[how].forEach((src, i) => { const s = gl.createShader(i ? gl.FRAGMENT_SHADER : gl.VERTEX_SHADER); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(s)); gl.attachShader(p, s); });
   gl.bindAttribLocation(p, 0, 'n'); gl.linkProgram(p);
   return gl.getProgramParameter(p, gl.LINK_STATUS) ? made[how] = p : null;
 }
 c.addEventListener('webglcontextlost', () => { for (const x in made) delete made[x]; gl = null; });
 
 let run = 0;
-desk.onSwoosh(async ({ img, color, how }) => {
+desk.onSwoosh(async ({ img, color, how, at: origin }) => {
   const mine = ++run, dpr = devicePixelRatio || 1, W = Math.round(innerWidth * dpr), H = Math.round(innerHeight * dpr);
   im.src = img; await im.decode();
   if (mine !== run) return;
@@ -68,7 +85,7 @@ desk.onSwoosh(async ({ img, color, how }) => {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, im);
     for (const [a, b] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, a, b);
     const at = n => gl.getUniformLocation(p, n);
-    gl.uniform2f(at('size'), W, H); gl.uniform1f(at('cell_'), step); gl.uniform1f(at('cols'), cols); gl.uniform1f(at('dpr'), dpr);
+    gl.uniform2f(at('size'), W, H); gl.uniform1f(at('cell_'), step); gl.uniform1f(at('cols'), cols); gl.uniform1f(at('dpr'), dpr); gl.uniform1f(at('at'), origin ?? .5);
     gl.uniform3f(at('tint'), ...[1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16) / 255));
     const kAt = at('k');
     draw = k => { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); if (k < 1) { gl.uniform1f(kAt, k); gl.drawArrays(how === 'dust' ? gl.POINTS : gl.TRIANGLE_STRIP, 0, count); } else { gl.deleteBuffer(buf); gl.deleteTexture(tex); } };
