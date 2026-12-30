@@ -10,7 +10,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - run: npx electron probe/main.js 2>&1 | Out-String -Stream
+      - run: npx electron probe/main.js 2>&1
         shell: pwsh
       - if: always()
         uses: actions/upload-artifact@v4
