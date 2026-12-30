@@ -60,9 +60,9 @@ jobs:
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           gh release download --pattern 'Account-Desk-Setup.exe' --dir old
           $data = "$env:APPDATA/Account Desk"; New-Item -ItemType Directory -Force $data | Out-Null
-          function Seed($active) {
+          function Seed($active, $look) {
             $list = @(@{id='a1';service='claude';name='Work';color='#ff8a6e'}, @{id='a2';service='chatgpt';name='Ideas';color='#8fe0c0'}, @{id='a3';service='gemini';name='Home';color='#7cc6ff'})
-            @{v=2; accounts=$list; active=$active} | ConvertTo-Json -Depth 5 | Set-Content "$data/accounts.json" -Encoding utf8
+            @{v=2; accounts=$list; active=$active; look=$look} | ConvertTo-Json -Depth 5 | Set-Content "$data/accounts.json" -Encoding utf8
           }
           function Picture($name, $crop) {
             $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $h = if ($crop) { 60 } else { $b.Height }
@@ -91,6 +91,20 @@ jobs:
               (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 3; Picture 'desktop' $false
             }
             $p.Refresh(); [void]$p.CloseMainWindow(); Start-Sleep 4; Stop-Process -Name 'Account Desk' -Force -ErrorAction SilentlyContinue; Start-Sleep 2
+          }
+          # Clear glass over the real desktop: does it show through, and can the window still be snapped, enlarged and put back?
+          Add-Type -Namespace W -Name G -MemberDefinition '[DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, int f, IntPtr e);'
+          (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 2
+          foreach ($g in @{n='light'; l=@{theme='air'; sheer=70}}, @{n='dark'; l=@{theme='air'; sheer=100; smoke=$true}}) {
+            Seed 'a1' $g.l; $p = Start-Process $exe -PassThru; Start-Sleep 12
+            Picture "air-$($g.n)" $false
+            if ($g.n -eq 'light') {
+              Weigh 'clear glass'
+              (New-Object -ComObject WScript.Shell).AppActivate($p.Id) | Out-Null
+              foreach ($k in @(0x5B, 0), @(0x25, 1), @(0x25, 3), @(0x5B, 2)) { [W.G]::keybd_event($k[0], 0, $k[1], [IntPtr]::Zero); Start-Sleep -m 60 }
+              Start-Sleep 3; Picture 'air-snapped' $false
+            }
+            $p.Refresh(); [void]$p.CloseMainWindow(); Start-Sleep 3; Stop-Process -Name 'Account Desk' -Force -ErrorAction SilentlyContinue; Start-Sleep 1
           }
           # A real notification. Windows takes its name and icon from the installed shortcut.
           (New-Object -ComObject Shell.Application).MinimizeAll()
