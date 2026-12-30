@@ -40,7 +40,7 @@ GitHub then tests the app on a Windows computer, builds the installer, tries it,
 | `ui.html`, `ui.js` | The title bar, sidebar, dashboard, settings and clips you see and click |
 | `dash.js`, `dash.css` | The dashboard: the core, the accounts around it and the question box |
 | `fan.html`, `fan.css`, `fan.js` | The bubbles that spring out when the sidebar is tucked away |
-| `fx.html`, `fx.js` | The dust, pixels and fade when you switch accounts |
+| `fx.html`, `fx.js` | The ripple, dust, pixels and fade when you switch accounts |
 | `note.html`, `note.css`, `note.js` | The pop-up after you copy something |
 | `ui.css`, `themes.css`, `motion.css` | The shared layout, one block per theme, and everything that moves |
 | `mark.js`, `face.js` | The app's icon, drawn from code, and the living taskbar icon |
@@ -76,6 +76,8 @@ What to know about Talk: what one AI says goes to the next AI's company, so be c
 **Clips** (Ctrl+Shift+K) holds text you want to carry from one account to another. Copy something in a chat and press **Keep**. Then open another account, choose one or more clips and paste them, or drag one in. The app only looks at the clipboard right after you copy inside an account, keeps nothing unless you ask, and never presses send. Kept clips are encrypted by Windows and stay on this computer.
 
 **Settings** (Ctrl+,) has the themes, colours, sidebar size, movement, clips and updates.
+
+**Clear glass** is a theme that lets your desktop show through the sidebar and edges of the window. A slider sets how clear it is, and the glass can be light or dark. Your chats stay solid, because they are the real websites. It needs Windows 11 (22H2 or newer). On other computers the glass lies over the account's colour or picture.
 
 ## Learn from the history
 

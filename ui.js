@@ -56,7 +56,7 @@ function draw() {
   if (!editing) look(a || { color: '#d8d2c8' });
   document.body.classList.toggle('tucked', s.tuck); $('nest').hidden = !s.tuck; $('nest').classList.toggle('out', s.fanOpen);
   if (s.tuck) $('nest').replaceChildren(...[...s.accounts].sort((x, y) => (y.id === s.active) - (x.id === s.active)).slice(0, 5).map(c => { const i = el('i', '', c.badge || [...c.label][0].toUpperCase()); i.style.setProperty('--a', c.color); return i; }));
-  document.body.classList.toggle('narrow', s.narrow); document.body.dataset.theme = s.look.theme;
+  document.body.classList.toggle('narrow', s.narrow); document.body.dataset.theme = s.skin; document.body.classList.toggle('air', s.look.theme === 'air'); document.body.classList.toggle('pane', s.pane); film(sliding ?? s.look.sheer);
   document.body.classList.toggle('motion', s.look.motion && !s.calm); document.body.classList.toggle('away', s.away); $('walk').hidden = !s.look.buddy;
   $('tn').textContent = s.set ? 'Settings' : s.dash ? 'Dashboard' : s.talking ? 'Talk' : a?.label || 'Account Desk'; $('te').textContent = s.set ? 'Saved as you change them' : s.dash || s.talking ? 'All accounts' : told || (a ? now(a) : '');
   $('nest').dataset.live = s.accounts.some(c => s.live[c.id]?.done) ? 'done' : s.accounts.some(c => s.live[c.id]?.busy) ? 'busy' : '';
@@ -78,7 +78,7 @@ function draw() {
   }));
   const on = $('list').querySelector('[aria-current]');
   $('pill').hidden = !on;
-  if (on) { $('pill').style.transform = `translateY(${on.parentElement.offsetTop + $('list').offsetTop}px)`; $('pill').style.height = on.offsetHeight + 'px'; }
+  if (on) { const y = on.parentElement.offsetTop + $('list').offsetTop, h = on.offsetHeight; flow(y, h); $('pill').style.transform = `translateY(${y}px)`; $('pill').style.height = h + 'px'; } else spot = null;
   const view = s.dash ? 'dash' : s.set ? 'set' : s.talking ? 'talk' : s.active;
   if (shown && shown !== view) { replay($('tn'), 'pop'); replay($('name'), 'pop'); replay($('buddy'), 'hop'); on?.querySelector('.i').classList.add('pop'); }
   if (shown !== view) on?.scrollIntoView({ block: 'nearest' });
@@ -91,14 +91,37 @@ function draw() {
   dashboard(); talkPage(); taskbar();
   $('act').hidden = !a || (v && !v.error); $('act').textContent = v ? 'Try again' : 'Wake up';
 }
+// Clear glass. film is how much of the glass you see: clearness 0 is almost solid, 100 is almost nothing.
+let sliding = null, spot = null;
+const film = n => document.body.style.setProperty('--film', 94 - n * .9 + '%');
+// The highlight runs to the next account like a drop of water: it reaches out, thins, and pulls itself together again.
+function flow(y, h) {
+  const from = spot; spot = y;
+  if (from === null || from === y || s.look.theme !== 'air' || !document.body.classList.contains('motion')) return;
+  const far = Math.abs(y - from), thin = Math.min(9, 3 + far / 40), f = (y, h, x, r) => ({ transform: `translateY(${y}px)`, height: h + 'px', left: 2 + x + 'px', right: 2 + x + 'px', borderRadius: r + 'px' });
+  $('pill').getAnimations().forEach(a => a.cancel());
+  $('pill').animate([
+    { ...f(from, h, 0, 14), easing: 'cubic-bezier(.5, 0, .7, .4)' },
+    { ...f(Math.min(from, y), far + h, thin, 24), offset: .38, easing: 'cubic-bezier(.2, .6, .3, 1)' },
+    { ...f(y - (y > from ? 5 : 0), h + 5, -2, 18), offset: .7, easing: 'ease-in-out' },
+    { ...f(y + 1.5, h - 3, 1, 15), offset: .86, easing: 'ease-out' },
+    f(y, h, 0, 14)], 520);
+}
+// The shine on the glass follows the mouse. One update per picture on the screen, and none when nothing may move.
+let glint = 0;
+addEventListener('pointermove', e => {
+  if (glint || !document.body.classList.contains('air') || !document.body.classList.contains('motion')) return;
+  glint = requestAnimationFrame(() => { glint = 0; const b = document.body.style; b.setProperty('--mx', e.clientX + 'px'); b.setProperty('--my', e.clientY + 'px'); });
+});
 function show(w) { $('home').style.display = w ? 'none' : 'contents'; $('l').hidden = w !== 'l'; $('s').hidden = w !== 's'; if (s && !editing) look(act() || { color: '#d8d2c8' }); }
 // Clear glass has no frost to read on, so the text turns white over a dark picture and black over a light one.
 let toned = '';
 function tone(photo) {
-  const clear = s?.look.theme === 'glass' && s.look.clear, want = clear && photo || '', set = d => { if (document.body.classList.toggle('dim', d) !== was) desk.dim(d); }, was = document.body.classList.contains('dim');
+  const air = s?.look.theme === 'air', clear = air || s?.look.theme === 'glass' && s.look.clear, want = air ? 'air' + s.look.smoke : clear && photo || '', set = d => { if (document.body.classList.toggle('dim', d) !== was) desk.dim(d); }, was = document.body.classList.contains('dim');
   document.body.classList.toggle('clear', !!clear);
   if (want === toned) return;
   toned = want;
+  if (air) return set(s.look.smoke);
   want ? brightness(want).then(v => { if (toned === want) set(v < .5); }, () => {}) : set(false);
 }
 function look(a) {
@@ -106,17 +129,20 @@ function look(a) {
   tone(a.photo);
   a.photo ? b.style.setProperty('--photo', `url("${a.photo}")`) : b.style.removeProperty('--photo');
 }
-const THEMES = { bold: ['Bold', 'Flat colour, strong and simple'], glass: ['Liquid glass', 'Frosted panels over flowing colour'], night: ['Night', 'Dark, with stars and a soft glow'], retro: ['Retro', 'Like a computer from the nineties'] };
+const THEMES = { bold: ['Bold', 'Flat colour, strong and simple'], glass: ['Liquid glass', 'Frosted panels over flowing colour'], air: ['Clear glass', 'See your desktop through the window'], night: ['Night', 'Dark, with stars and a soft glow'], retro: ['Retro', 'Like a computer from the nineties'] };
 function themes() {
   $('th').replaceChildren(...Object.entries(THEMES).map(([id, [name, about]]) => {
     const b = el('button'), p = el('div', 'show'); p.dataset.t = id; b.type = 'button';
-    b.append(p, el('b', '', name), el('small', '', about)); b.onclick = () => desk.look({ theme: id }); return b;
+    b.append(p, el('b', '', name), el('small', '', about)); b.onclick = () => desk.look({ theme: id, ...(id === 'air' && s.look.theme !== 'air' ? { swoosh: 'ripple' } : {}) }); return b;
   }));
 }
 // The settings page. Every change is saved at once.
 function settings() {
   if (!$('th').firstChild) themes();
   [...$('th').children].forEach((b, i) => b.setAttribute('aria-pressed', s.look.theme === Object.keys(THEMES)[i]));
+  for (const e of document.querySelectorAll('.airy')) e.hidden = s.look.theme !== 'air';
+  if (sliding === null) $('sheer').value = s.look.sheer; $('sheer').style.setProperty('--at', (sliding ?? s.look.sheer) + '%'); $('light').setAttribute('aria-pressed', !s.look.smoke); $('smoke').setAttribute('aria-pressed', s.look.smoke);
+  $('airnote').textContent = s.pane ? 'Slide right to see more of your desktop.' : 'Seeing the desktop needs Windows 11. Here the glass lies over your account colour or picture.';
   $('gl').hidden = s.look.theme !== 'glass'; $('frost').setAttribute('aria-pressed', !s.look.clear); $('clear').setAttribute('aria-pressed', s.look.clear);
   $('mo').checked = s.look.motion; $('bu').checked = s.look.buddy; $('re').checked = s.look.rest; $('rs').checked = s.look.resume; $('fa').checked = s.look.face; $('te2').checked = s.look.tell; $('hi').checked = s.look.hints;
   for (const b of $('np').children) b.setAttribute('aria-pressed', +b.dataset.m === s.look.nap);
@@ -211,6 +237,8 @@ $('tuck').onclick = () => { show(); desk.side('tuck'); };
 $('lk').onclick = () => { show(); desk.settings(); }; $('setx').onclick = () => desk.settings();
 $('re').onchange = () => desk.look({ rest: $('re').checked }); $('rs').onchange = () => desk.look({ resume: $('rs').checked }); $('hi').onchange = () => desk.look({ hints: $('hi').checked });
 $('sm').onclick = e => { if (e.target.dataset.m) desk.look({ swoosh: e.target.dataset.m }); };
+$('sheer').oninput = () => { sliding = +$('sheer').value; film(sliding); $('sheer').style.setProperty('--at', sliding + '%'); }; $('sheer').onchange = () => { sliding = null; desk.look({ sheer: +$('sheer').value }); };
+$('light').onclick = () => desk.look({ smoke: false }); $('smoke').onclick = () => desk.look({ smoke: true });
 $('frost').onclick = () => desk.look({ clear: false }); $('clear').onclick = () => desk.look({ clear: true });
 $('tacc').onclick = () => desk.look({ tint: '' }); $('tone').onclick = () => desk.look({ tint: s.look.tint || act()?.color || '#ffd23f' }); $('tint').onchange = () => desk.look({ tint: $('tint').value });
 document.querySelectorAll('[data-side]').forEach(b => b.onclick = () => desk.side(b.dataset.side));

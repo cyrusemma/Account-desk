@@ -101,7 +101,7 @@ const calm = () => { if (soft) return true; try { return systemPreferences.getAn
 const spots = () => { const [w, h] = win.getContentSize(); return fanSpots(state.accounts.map(a => a.service), w, h - TOP); };
 function push() {
   if (!ui || ui.webContents.isDestroyed()) return;
-  const now = { ...state, bounds: undefined, version: app.getVersion(), update, dash: page === 'dash', set: page === 'set', talking: page === 'talk', talk, hush: undefined, px: win && !win.isDestroyed() ? Math.max(1, Math.min(4, screen.getDisplayMatching(win.getBounds()).scaleFactor)) : 1, away, calm: calm(), accounts: state.accounts.map((a, i) => ({ ...a, label: label(a, i), kind: a.service === 'other' ? hostOf(a.site) : SERVICES[a.service].name, icon: state.icons[iconKey(a)] || '' })), services: Object.fromEntries(Object.entries(SERVICES).map(([k, v]) => [k, { name: v.name, code: v.code, icon: state.icons[k] || '' }])), icons: undefined, colors: COLORS, patterns: PATTERNS, open: state.accounts.filter(a => views.has(a.id)).map(a => ({ id: a.id, loading: views.get(a.id).webContents.isLoading(), error: views.get(a.id).failed || '' })), live: Object.fromEntries(live), fanOpen, fan: spots(), clips, clipsOpen, note: note && { ...note, text: note.text.trim().slice(0, 90) } };
+  const now = { ...state, skin: state.look.theme === 'air' ? 'glass' : state.look.theme, pane, bounds: undefined, version: app.getVersion(), update, dash: page === 'dash', set: page === 'set', talking: page === 'talk', talk, hush: undefined, px: win && !win.isDestroyed() ? Math.max(1, Math.min(4, screen.getDisplayMatching(win.getBounds()).scaleFactor)) : 1, away, calm: calm(), accounts: state.accounts.map((a, i) => ({ ...a, label: label(a, i), kind: a.service === 'other' ? hostOf(a.site) : SERVICES[a.service].name, icon: state.icons[iconKey(a)] || '' })), services: Object.fromEntries(Object.entries(SERVICES).map(([k, v]) => [k, { name: v.name, code: v.code, icon: state.icons[k] || '' }])), icons: undefined, colors: COLORS, patterns: PATTERNS, open: state.accounts.filter(a => views.has(a.id)).map(a => ({ id: a.id, loading: views.get(a.id).webContents.isLoading(), error: views.get(a.id).failed || '' })), live: Object.fromEntries(live), fanOpen, fan: spots(), clips, clipsOpen, note: note && { ...note, text: note.text.trim().slice(0, 90) } };
   ui.webContents.send('state', now);
   for (const v of [fan, pop]) if (!v.webContents.isDestroyed()) v.webContents.send('state', { ...now, talk: null });
 }
@@ -131,8 +131,13 @@ async function swoosh(from, to) {
   const b = old.getBounds(), img = shot.getSize().width > 1600 ? shot.resize({ width: 1600 }) : shot;
   fx.setBounds(b); fx.setBorderRadius(THEMES[state.look.theme].radius);
   win.contentView.addChildView(fx); fx.setVisible(true);
-  fx.webContents.send('swoosh', { img: 'data:image/jpeg;base64,' + img.toJPEG(75).toString('base64'), color: acc(to).color, how: state.look.swoosh });
+  fx.webContents.send('swoosh', { img: 'data:image/jpeg;base64,' + img.toJPEG(75).toString('base64'), color: acc(to).color, how: state.look.swoosh, at: drop(b) });
   swooshTimer = setTimeout(() => { unswoosh(); layout(); }, 2200); // never leave the picture hanging
+}
+// The ripple starts beside the account you clicked, or halfway down if you used the keyboard.
+function drop(b) {
+  const p = screen.getCursorScreenPoint(), w = win.getContentBounds(), x = p.x - w.x, y = (p.y - w.y - b.y) / b.height;
+  return x >= 0 && x < b.x && y >= 0 && y <= 1 ? y : .5;
 }
 function fxSays(what) {
   if (what === 'ready') { keep = ''; layout(); if (!page) views.get(state.active)?.webContents.focus(); }
@@ -156,7 +161,7 @@ function go(id, url) {
   if (!acc(id)) return;
   spring(false);
   const moved = state.active !== id || !!page;
-  const from = state.active, fly = moved && !page && from !== id && ['dust', 'pixels', 'fade'].includes(state.look.swoosh) && state.look.motion && !calm() && views.has(from) && !views.get(from).failed;
+  const from = state.active, fly = moved && !page && from !== id && ['ripple', 'dust', 'pixels', 'fade'].includes(state.look.swoosh) && state.look.motion && !calm() && views.has(from) && !views.get(from).failed;
   unswoosh(); untell(id); if (from !== id) unfind();
   used.set(from, Date.now()); used.set(id, Date.now());
   state.active = id; page = ''; if (live.get(id)?.done) live.set(id, { ...live.get(id), done: false });
@@ -634,7 +639,7 @@ handle('reload', reload);
 handle('toggle', toggle);
 handle('tuck', tuck);
 handle('fan', (open, focus) => spring(open, focus));
-handle('look', l => { state.look = cleanLook({ ...state.look, ...l }); buttons(); save(); layout(); push(); });
+handle('look', l => { state.look = cleanLook({ ...state.look, ...l }); glaze(); buttons(); save(); layout(); push(); });
 handle('dim', on => { dim = on === true; buttons(); });
 handle('width', (w, done) => {
   const narrow = !(w >= SNAP), changed = narrow !== state.narrow || (!narrow && cleanWidth(w) !== state.width);
@@ -725,12 +730,30 @@ let dim = false; // clear glass over a dark picture needs white window buttons
 const overlay = () => ({ color: '#00000000', symbolColor: dim ? '#ffffff' : THEMES[state.look.theme].symbol, height: TOP - 2 });
 function buttons() { try { win.setTitleBarOverlay(overlay()); } catch {} }
 
+// Clear glass: the desktop shows through the window. Windows 11 can do that for an ordinary window, if its own see-through
+// material is switched on and then off again. Electron's "transparent" windows look the same but can no longer be snapped or resized.
+// Anywhere else, Clear glass is laid over the account's colour or picture instead.
+let pane = false;
+const canGlaze = process.platform === 'win32' && Number(require('os').release().split('.')[2]) >= 22621;
+function glaze() {
+  const want = canGlaze && state.look.theme === 'air';
+  if (want === pane) return;
+  try {
+    if (want) win.setBackgroundMaterial('acrylic');
+    win.setBackgroundMaterial('none');
+    win.setBackgroundColor(want ? '#00000000' : '#141210');
+    ui.setBackgroundColor(want ? '#00000000' : '#ffffff');
+    pane = want;
+  } catch (e) { console.error(e); }
+}
+
 function create() {
   const b = state.bounds;
   win = new BaseWindow({ width: b?.width || 1280, height: b?.height || 820, minWidth: 720, minHeight: 480, title: 'Account Desk', backgroundColor: '#141210', autoHideMenuBar: true, titleBarStyle: 'hidden', titleBarOverlay: overlay() });
   identity();
   ui = new WebContentsView({ webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false } });
   win.contentView.addChildView(ui);
+  pane = false; glaze();
   fan = new WebContentsView({ webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, transparent: true } });
   fx = new WebContentsView({ webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, transparent: true } });
   pop = new WebContentsView({ webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, transparent: true } });

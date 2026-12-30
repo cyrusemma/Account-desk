@@ -24,7 +24,7 @@ function build() {
   if (now === drawn) return;
   drawn = now; stop();
   const old = bubbles, { spots } = s.fan;
-  body.dataset.theme = s.look.theme; body.style.setProperty('--reach', s.fan.reach);
+  body.dataset.theme = s.skin; body.style.setProperty('--reach', s.fan.reach);
   bubbles = [
     bubble(spots[0], 'Dashboard', icon(ICONS.dash), () => desk.dashboard()),
     bubble(spots[1], 'Show sidebar', icon(ICONS.side), () => desk.tuck()),

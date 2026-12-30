@@ -77,3 +77,24 @@
 
 [data-theme=glass].clear { --sheet: #ffffffa6 } [data-theme=glass].clear.dim { --sheet: #141210a6 } [data-theme=glass].clear #set { backdrop-filter: blur(9px) saturate(1.3); border-color: var(--rimlight) }
 [data-theme=glass].clear.dim .seg [aria-pressed=true], [data-theme=glass].clear.dim #lk[aria-pressed=true], [data-theme=glass].clear.dim #cb[aria-pressed=true] { background: #fff; color: #141210 }
+
+/* Clear glass (the air class). It is Clear, above, without a picture behind it: the desktop itself shows through the window (pane).
+   --film, set by the slider, is how much of the glass you see. The text keeps its halo, so it reads at every setting. */
+.air { --glass: color-mix(in srgb, var(--c) 14%, #fff); --gleam: #fff; --mx: 30vw; --my: -60px } .air.dim { --glass: color-mix(in srgb, var(--c) 9%, #14161b); --gleam: #ffffffb3 }
+.pane { background: none } .pane #sky { background: color-mix(in srgb, var(--glass) var(--film), transparent) !important; transition: none } .pane #sky > * { display: none !important }
+.air.clear #sky::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, #ffffff40, #fff0 46px), radial-gradient(420px circle at var(--mx) var(--my), #ffffff3d, #fff0) } .air.dim #sky::after { opacity: .5 }
+/* However clear the window is, the sidebar and title bar keep at least a thin film behind the words, or a busy desktop swallows them. */
+.air { --least: max(0%, 62% - var(--film)); --under: linear-gradient(color-mix(in srgb, var(--glass) var(--least), transparent) 0 0) } .air.dim { --least: max(0%, 56% - var(--film)) }
+.pane #title::before { content: ""; position: absolute; z-index: -1; inset: 0; background: linear-gradient(color-mix(in srgb, var(--glass) var(--least), transparent) 60%, transparent) }
+/* The panels: a curved, bright edge that catches the light near the mouse. */
+[data-theme=glass].air aside::before, [data-theme=glass].air #main, [data-theme=glass].air #clips::before { background: linear-gradient(155deg, #ffffff4d, #ffffff12 34%, #ffffff08 68%, #ffffff33), var(--under); backdrop-filter: none; border: 0; box-shadow: inset 0 0 0 1px #ffffff40, inset 0 2px 3px #ffffff80, inset 0 -3px 6px #ffffff40, inset 0 0 26px #ffffff26, 0 8px 24px #14121024 }
+[data-theme=glass].air.dim :is(aside, #clips)::before, [data-theme=glass].air.dim #main { background: linear-gradient(155deg, #ffffff24, #ffffff0a 34%, #ffffff05 68%, #ffffff1a), var(--under); box-shadow: inset 0 0 0 1px #ffffff26, inset 0 1px 2px #ffffff66, inset 0 -2px 6px #ffffff1f, 0 8px 24px #0006 }
+.air aside::after { content: ""; position: absolute; z-index: -1; inset: 0 10px 10px; border-radius: 22px; padding: 2px; pointer-events: none; background: radial-gradient(230px circle at var(--mx) calc(var(--my) - var(--top)), var(--gleam), #fff0); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0) } .air.narrow aside::after { inset: 0 5px 10px }
+/* The highlight is a drop: clear in the middle, bright round the edge. */
+[data-theme=glass].air #pill { background: linear-gradient(170deg, #ffffffe6, #ffffff9e 45%, #ffffffc7); box-shadow: inset 0 1px 2px #fff, inset 0 -5px 10px #ffffff8c, inset 0 0 0 1px #ffffffb3, 0 4px 14px #1412102e } .motion.air #pill { transition: none }
+.air .acts button, .air #list button, .air #dbtn, .air #tbtn, .air #lk { transition: scale .25s cubic-bezier(.3, 1.6, .5, 1) } .motion.air :is(.acts button, #dbtn, #tbtn, #lk):active { scale: .95 }
+.air #te { opacity: 1 } [data-theme=glass].air #main { color: var(--ink) }
+/* Pages with a lot to read stay nearly solid: nothing can blur the desktop behind them. */
+[data-theme=glass].air { --sheet: #fffffff0 } [data-theme=glass].air.dim { --sheet: #17191ff2 } [data-theme=glass].air.clear :is(#set, #dash) { backdrop-filter: none } [data-theme=glass].air.clear #dash { background: radial-gradient(60% 62% at 50% 46%, color-mix(in srgb, var(--pa) 24%, #0a0f16f0), #0a0f16f0 88%) } .air #set { text-shadow: none }
+.show[data-t=air] { background: radial-gradient(circle at 78% 30%, #ffe9a8 0 9px, #0000 10px), linear-gradient(170deg, #0000 58%, #2f7d6b 0), linear-gradient(200deg, #6fb7ff, #ffc9a3) }
+.show[data-t=air]::after { content: ""; position: absolute; inset: 8px 14% 8px 14%; border-radius: 10px; background: linear-gradient(90deg, #ffffff40 34%, #fffffff2 0); box-shadow: inset 0 0 0 1px #ffffffd9, 0 3px 10px #14121040 }
