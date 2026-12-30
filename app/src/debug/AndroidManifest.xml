@@ -1,0 +1,2 @@
+<!-- Only the tests need this: they use a fake website that runs on the phone itself. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"><application android:networkSecurityConfig="@xml/net"/></manifest>
