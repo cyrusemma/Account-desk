@@ -17,11 +17,13 @@ const ROOT = path.join(__dirname, '..'), S = fs.mkdtempSync(path.join(os.tmpdir(
 const site = p => http.createServer((q, r) => { if (q.url.startsWith('/api')) { r.statusCode = 403; return r.end('{}'); } r.setHeader('content-type', 'text/html'); r.end('<title>Fake</title><p>hello</p>'); }).listen(p); site(8171); site(8172);
 const item = (port, dir, title, i, kind = 'chat') => ({ title, kind, url: `http://localhost:${port}/${dir}/aaaaaaa${i}` });
 (async () => {
-  fs.mkdirSync(S + 'ud'); fs.writeFileSync(S + 'ud/accounts.json', JSON.stringify({ v: 2, active: 'c0', accounts: [
+  fs.mkdirSync(S + 'ud'); fs.writeFileSync(S + 'ud/accounts.json', JSON.stringify({ v: 2, active: 'c0', narrow: true, accounts: [
     { id: 'c0', service: 'claude', name: 'Work', color: '#ff5a45', brief: { at: 1, items: [item(8171, 'chat', 'Jollof rice <img src=x onerror=boom()>', 1), item(8171, 'chat', 'Poster', 2), item(8171, 'project', 'School', 3, 'project')] } },
     { id: 'c1', service: 'chatgpt', name: 'Ideas', color: '#2f9bff', brief: { at: 1, items: [item(8172, 'c', 'Jollof rice for forty', 1), item(8172, 'c', 'Songs', 2)] } }] }));
   const a = await _electron.launch({ executablePath: require('electron'), args: ['--no-sandbox', '--user-data-dir=' + S + 'ud', ROOT], env: { ...process.env, DESK_HOME: 'http://localhost:8171/', DESK_HOME_CHATGPT: 'http://localhost:8172/' } }); let u;
   for (let i = 0; !u && i < 60; i++) { u = a.windows().find(w => w.url().includes('ui.html')); await W(100); } u.on('pageerror', e => { throw e; }); u.setDefaultTimeout(6000); await W(900);
+  // The same small window on every computer. The slim sidebar leaves room for the folders.
+  await a.evaluate(({ BaseWindow }) => BaseWindow.getAllWindows()[0].setContentSize(1000, 700)); await W(400);
   const at = t => u.evaluate(t => { const n = B.nodes.find(n => n.title === t), r = $('bcv').getBoundingClientRect(); return [r.left + (n.x - B.x) * B.z + r.width / 2, r.top + (n.y - B.y) * B.z + r.height / 2]; }, t);
   const settle = async () => { for (let i = 0; i < 80 && await u.evaluate(() => B.heat > .02); i++) await W(100); }, name = () => u.innerText('#tn'), urls = () => a.windows().map(w => w.url()).join(' ');
   await u.click('#dbtn'); await W(400); assert.equal(await u.isVisible('#brn'), false, 'the usual dashboard comes first'); assert.equal(await u.evaluate(() => B.frame), 0);
