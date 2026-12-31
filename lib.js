@@ -21,7 +21,7 @@ const CLIPS = 60, PANEL = 320;
 const cleanClips = list => (Array.isArray(list) ? list : []).filter(c => typeof c?.text === 'string' && c.text.trim() && /^[a-z0-9]{1,40}$/.test(c.id || '')).slice(0, CLIPS)
   .map(c => ({ id: c.id, text: c.text.slice(0, 200000), at: Number(c.at) || 0, account: String(c.account || '').slice(0, 40), label: String(c.label || '').slice(0, 80), kind: String(c.kind || '').slice(0, 80), color: readable(c.color) || '#d8d2c8', title: String(c.title || '').slice(0, 120), url: isWeb(c.url) ? c.url.slice(0, 500) : '' }));
 const SWITCH = ['ripple', 'dust', 'pixels', 'fade', 'glide', 'none'];
-const cleanLook = l => ({ tint: readable(l?.tint), clear: l?.clear === true, sheer: Number.isFinite(l?.sheer) ? Math.max(0, Math.min(100, Math.round(l.sheer))) : 70, smoke: l?.smoke === true, swoosh: SWITCH.includes(l?.swoosh) ? l.swoosh : 'dust', rest: l?.rest !== false, resume: l?.resume === true, hints: l?.hints !== false, clips: ['ask', 'auto', 'off'].includes(l?.clips) ? l.clips : 'ask', theme: Object.hasOwn(THEMES, l?.theme) ? l.theme : 'bold', motion: l?.motion !== false, buddy: l?.buddy !== false, face: l?.face !== false, tell: l?.tell !== false, nap: [0, 30, 120].includes(l?.nap) ? l.nap : 30 });
+const cleanLook = l => ({ tint: readable(l?.tint), clear: l?.clear === true, sheer: Number.isFinite(l?.sheer) ? Math.max(0, Math.min(100, Math.round(l.sheer))) : 70, smoke: l?.smoke === true, swoosh: SWITCH.includes(l?.swoosh) ? l.swoosh : 'dust', rest: l?.rest !== false, resume: l?.resume === true, hints: l?.hints !== false, clips: ['ask', 'auto', 'off'].includes(l?.clips) ? l.clips : 'ask', theme: Object.hasOwn(THEMES, l?.theme) ? l.theme : 'bold', motion: l?.motion !== false, buddy: l?.buddy !== false, face: l?.face !== false, tell: l?.tell !== false, brain: l?.brain === true, nap: [0, 30, 120].includes(l?.nap) ? l.nap : 30 });
 const parse = u => { try { return new URL(u); } catch { return null; } };
 const isWeb = u => parse(u)?.protocol === 'https:';
 // Everything the app knows about a service lives here. To add another one, add a block.
@@ -68,7 +68,8 @@ function belongs(u, service, home) {
 }
 const cleanIcon = d => typeof d === 'string' && d.length < 300000 && /^data:image\/(png|svg\+xml|x-icon|vnd\.microsoft\.icon|webp|jpeg|gif);base64,[A-Za-z0-9+/=]+$/.test(d) ? d : '';
 // Turns the links in a Claude page's side menu into a short brief: chats, Claude Code sessions and projects.
-const KINDS = { chat: 6, code: 6, project: 4 };
+// The dashboard lists the newest few of each. The brain draws them all.
+const KINDS = { chat: 40, code: 20, project: 12 };
 function cleanBrief(b, service, home) {
   const seen = new Set(), count = {}, items = [];
   for (const x of Array.isArray(b?.items) ? b.items : []) {

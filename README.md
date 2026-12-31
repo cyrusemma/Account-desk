@@ -55,6 +55,8 @@ One idea holds it together: every account gets its own Electron *session partiti
 
 The **Dashboard** button (Ctrl+0) puts every account around a core on one screen, with the newest activity on the left and the chosen account on the right: your note, recent chats, Claude Code sessions and projects. Click an account to look at it, double-click to open it. Type in the box to find a chat, or to ask an account something: the app opens a new chat there and types your question in, and you press Enter to send it.
 
+Press **Brain** at the top of the dashboard to see it all as a brain. Each account is a part of it in its own colour, with its folders and chats inside, and chats about the same thing are joined, even across Claude, ChatGPT and Gemini. An account that is writing glows. Click a chat to open it, a white circle to see everything about that topic, or type in the box to light up what fits. Drag the dots, scroll to zoom. It is made from the titles only: no chat is opened or read for it, and nothing leaves your computer. It only moves while you are looking at it.
+
 **Settings, Accounts** is where you rename, reorder, recolour, give an icon or picture to, and remove accounts. A right-click on an account in the sidebar goes straight there.
 
 The dashboard reads the titles already listed in the side menu of pages you open, and keeps them only on your computer.

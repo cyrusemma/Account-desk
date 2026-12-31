@@ -45,7 +45,7 @@ function details(a) {
   const list = (title, items) => { if (!items.length) return; const ul = el('ul'); ul.append(...items.map(i => { const li = el('li'), x = el('button', '', i.title); x.title = i.title; x.onclick = () => desk.open(a.id, i.url); li.append(x); return li; })); body.append(el('h3', '', title), ul); };
   if (a.last) list('Last open, ' + ago(a.last.at), [a.last]);
   const code = s.services[a.service].code;
-  for (const [kind, title] of [['chat', 'Recent chats'], ['code', code], ['project', 'Projects']]) list(title, a.brief.items.filter(i => i.kind === kind && i.url !== a.last?.url));
+  for (const [kind, title] of [['chat', 'Recent chats'], ['code', code], ['project', 'Projects']]) list(title, a.brief.items.filter(i => i.kind === kind && i.url !== a.last?.url).slice(0, kind === 'project' ? 4 : 6));
   if (!a.brief.items.length && !a.last) body.append(el('p', 'none', a.service === 'other' ? 'Open this once and the last page you used will show here.' : 'Open this account once and its recent chats will show here.' + (code ? ` For ${code} sessions, visit that page once.` : '')));
   b.onclick = () => desk.go(a.id); b.setAttribute('aria-label', 'Open ' + a.label);
   $('ddl').style.setProperty('--a', a.color); $('ddl').replaceChildren(h, body, b);
@@ -66,11 +66,12 @@ function feed() {
 function dashboard() {
   $('dash').hidden = !s.dash; $('main').hidden = s.dash || s.set || s.talking; $('set').hidden = !s.set; $('lk').setAttribute('aria-pressed', s.set); $('dbtn').setAttribute('aria-pressed', s.dash);
   const opening = s.dash && !dashWas; dashWas = s.dash;
-  if (!s.dash) { if (dashKey) { speechSynthesis.cancel(); suggest(''); $('dq').value = ''; } dashKey = ''; return; }
-  if (opening) chosen = s.active;
+  if (!s.dash) { if (dashKey) { speechSynthesis.cancel(); suggest(''); $('dq').value = ''; } dashKey = ''; brain(); return; }
+  if (opening) { chosen = s.active; B.topic = ''; }
+  $('deck').classList.toggle('brain', s.look.brain); $('dva').setAttribute('aria-pressed', !s.look.brain); $('dvb').setAttribute('aria-pressed', s.look.brain);
   const a = s.accounts.find(a => a.id === chosen) || s.accounts[0];
-  const key = JSON.stringify([s.accounts.map(a => [a.id, a.label, a.color, a.badge, a.icon, a.email, a.note, a.last, a.brief]), s.live, s.open.map(o => o.id), a?.id, Math.floor(Date.now() / 60000)]);
-  if (key === dashKey) return;
+  const key = JSON.stringify([s.accounts.map(a => [a.id, a.label, a.color, a.badge, a.icon, a.email, a.note, a.last, a.brief]), s.live, s.open.map(o => o.id), a?.id, B.topic, s.look.brain, s.calm, s.look.motion, Math.floor(Date.now() / 60000)]);
+  if (key === dashKey) return wake();
   dashKey = key; clock();
   const held = document.activeElement?.dataset?.node;
   $('dbr').textContent = briefing();
@@ -84,7 +85,7 @@ function dashboard() {
     b.onclick = e => { if (e.detail === 0 && c.id === chosen) desk.go(c.id); else if (c.id !== chosen) choose(c.id); }; return b;
   }));
   $('dln').replaceChildren(...s.accounts.map(c => { const p = document.createElementNS(SVGNS, 'path'); p.setAttribute('class', state(c) + (c.id === a.id ? ' on' : '')); p.style.setProperty('--a', c.color); return p; }));
-  orbit(); feed(); a ? details(a) : $('ddl').replaceChildren();
+  orbit(); feed(); brain(); s.look.brain && subject() || (a ? details(a) : $('ddl').replaceChildren());
   if (held) $('dnd').querySelector(`[data-node="${held}"]`)?.focus();
   const can = s.accounts.filter(c => c.service !== 'other'), names = JSON.stringify(can.map(c => [c.id, c.label]));
   if ($('dqt').dataset.names !== names) { const was = $('dqt').value; $('dqt').dataset.names = names; $('dqt').replaceChildren(...can.map(c => { const o = el('option', '', 'Ask ' + c.label); o.value = c.id; return o; })); $('dqt').value = can.some(c => c.id === was) ? was : can[0]?.id || ''; }
@@ -103,6 +104,7 @@ function suggest(q) {
     for (const a of s.accounts) for (const i of [a.last, ...a.brief.items]) if (i && !seen.has(i.url) && fits(i.title)) { seen.add(i.url); guesses.push([a, i.title, a.label, () => desk.open(a.id, i.url)]); }
     guesses = guesses.slice(0, 7);
   }
+  seek(words);
   $('dqs').hidden = guesses.length < 2; $('dq').setAttribute('aria-expanded', guesses.length > 1);
   $('dqs').replaceChildren(...guesses.map(([a, title, sub, f], i) => {
     const li = el('li'), k = badge(a), t = el('span', 't'); li.id = 'dg' + i; li.setAttribute('role', 'option');
@@ -121,6 +123,7 @@ async function send() {
 }
 let told = '';
 function setupDash() {
+  setupBrain();
   $('dcr').onclick = () => $('dq').focus();
   $('dnd').ondblclick = e => { const n = e.target.closest('[data-node]'); if (n) desk.go(n.dataset.node); };
   $('dq').oninput = () => suggest($('dq').value); $('dqt').onchange = () => { choose($('dqt').value); suggest($('dq').value); $('dq').focus(); };
