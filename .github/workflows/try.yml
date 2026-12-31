@@ -106,6 +106,16 @@ jobs:
             }
             $p.Refresh(); [void]$p.CloseMainWindow(); Start-Sleep 3; Stop-Process -Name 'Account Desk' -Force -ErrorAction SilentlyContinue; Start-Sleep 1
           }
+          # The brain, with made-up chats: how it looks and what it costs while it is on screen, and after leaving it.
+          $chats = @{claude='TwinHub landing page','Jollof rice recipe','January budget','Kente patterns','Biology notes','Wedding speech'; chatgpt='Marketing for TwinHub','Jollof rice for forty','Budget spreadsheet','Poster colours','Biology exam','Wedding songs'; gemini='Cape Coast hotels','Kente history','Biology of cells','Poster fonts','Budget phones','Cape Coast castle'}
+          $at = @{claude='https://claude.ai/chat/aaaaaaa{0}'; chatgpt='https://chatgpt.com/c/aaaaaaaa{0}'; gemini='https://gemini.google.com/app/aaaaaaaaaaa{0}'}
+          Seed 'a1' @{brain=$true}; $j = Get-Content "$data/accounts.json" -Raw | ConvertFrom-Json
+          foreach ($a in $j.accounts) { $n = 0; $items = @($chats[$a.service] | ForEach-Object { @{title=$_; kind='chat'; url=($at[$a.service] -f $n++)} }); $a | Add-Member brief @{at=1; items=$items} }
+          $j | ConvertTo-Json -Depth 8 | Set-Content "$data/accounts.json" -Encoding utf8
+          $p = Start-Process $exe -PassThru; Start-Sleep 14; (New-Object -ComObject WScript.Shell).AppActivate($p.Id) | Out-Null
+          [System.Windows.Forms.SendKeys]::SendWait('^0'); Start-Sleep 7; Picture 'brain' $false; Weigh 'brain on screen'
+          [System.Windows.Forms.SendKeys]::SendWait('^0'); Start-Sleep 5; Weigh 'brain closed'
+          $p.Refresh(); [void]$p.CloseMainWindow(); Start-Sleep 3; Stop-Process -Name 'Account Desk' -Force -ErrorAction SilentlyContinue; Start-Sleep 1
           # A real notification. Windows takes its name and icon from the installed shortcut.
           (New-Object -ComObject Shell.Application).MinimizeAll()
           $t = Start-Process node -ArgumentList 'test/toast.js' -PassThru -NoNewWindow
