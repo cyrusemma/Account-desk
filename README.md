@@ -55,7 +55,21 @@ One idea holds it together: every account gets its own Electron *session partiti
 
 The **Dashboard** button (Ctrl+0) puts every account around a core on one screen, with the newest activity on the left and the chosen account on the right: your note, recent chats, Claude Code sessions and projects. Click an account to look at it, double-click to open it. Type in the box to find a chat, or to ask an account something: the app opens a new chat there and types your question in, and you press Enter to send it.
 
-Press **Brain** at the top of the dashboard to see it all as a brain. Each account is a part of it in its own colour, with its folders and chats inside, and chats about the same thing are joined, even across Claude, ChatGPT and Gemini. An account that is writing glows. Click a chat to open it, a white circle to see everything about that topic, or type in the box to light up what fits. Drag the dots, scroll to zoom. It is made from the titles only: no chat is opened or read for it, and nothing leaves your computer. It only moves while you are looking at it.
+Press **Brain** at the top of the dashboard to see everything as a 3D brain that floats and slowly turns. Drag to turn it, hold Shift (or the right button) and drag to move it, and scroll to zoom. The shape is a real human brain with its real parts, and each part has a job:
+
+| Part | Job | For |
+|---|---|---|
+| Frontal lobe | Planner | plans, decisions, next steps |
+| Motor strip | Builder | code, fixes, making things work |
+| Parietal lobe | Analyst | numbers, budgets, comparing |
+| Language areas | Writer | messages, posts, translations |
+| Temporal lobe | Researcher | finding out, explaining, studying |
+| Occipital lobe | Designer | pictures, colours, how things look |
+| Cerebellum | Checker | finding mistakes, testing |
+
+One of your accounts does each job, and the part takes that account's colour. Click a part to read about it or to choose another account for it. Type a question with **Ask the brain** chosen, and the part that fits lights up, with the word that decided it. The question is typed into that account and you press Enter, as always. The choice is made on your computer from the words alone.
+
+Inside are your accounts, folders and chats. Chats about the same thing are joined, even across Claude, ChatGPT and Gemini. Click a chat to open it, or a white circle to see everything about that topic. The bright lights that travel are real: an account is writing, Talk is carrying an answer across, or your question is on its way. Only the titles of your chats are used. Nothing is drawn while you are not looking, and with animations off it stays still. A computer without 3D graphics shows the same brain as dots.
 
 **Settings, Accounts** is where you rename, reorder, recolour, give an icon or picture to, and remove accounts. A right-click on an account in the sidebar goes straight there.
 
