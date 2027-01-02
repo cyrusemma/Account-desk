@@ -19,7 +19,7 @@ function findClaude(env = process.env, win = process.platform === 'win32') {
 // A folder the agent may work in. Never a whole disk, your whole home, or a place that holds either.
 function badFolder(dir, home) {
   if (typeof dir !== 'string' || !path.isAbsolute(dir)) return 'Choose a folder first.';
-  let real, h; try { real = fs.realpathSync(dir); if (!fs.statSync(real).isDirectory()) return 'That is not a folder.'; h = fs.realpathSync(home); } catch { return 'That folder could not be opened.'; }
+  let real, h; try { real = fs.realpathSync.native(dir); if (!fs.statSync(real).isDirectory()) return 'That is not a folder.'; h = fs.realpathSync.native(home); } catch { return 'That folder could not be opened.'; }
   if (/^[\\/]{2}/.test(real)) return 'Choose a folder on this computer, not on the network.';
   const up = path.relative(real, h); if (!up || (!up.startsWith('..') && !path.isAbsolute(up))) return 'That folder holds everything you have. Choose a smaller one, made for this work.';
   const rest = path.relative(h, real).split(path.sep)[0]; if (/^(AppData|Library|\..+)$/i.test(rest) && rest !== '..') return 'That folder belongs to your programs. Choose one of your own.';
@@ -28,8 +28,8 @@ function badFolder(dir, home) {
 // Is this file inside the folder, also after following links?
 function inside(dir, file) {
   const to = path.resolve(dir, String(file)); let at = to, tail = [];
-  for (;;) { try { at = fs.realpathSync(at); break; } catch { const up = path.dirname(at); if (up === at) return ''; tail.unshift(path.basename(at)); at = up; } }
-  const r = path.relative(fs.realpathSync(dir), path.join(at, ...tail)); return r && !r.startsWith('..') && !path.isAbsolute(r) ? r : '';
+  for (;;) { try { at = fs.realpathSync.native(at); break; } catch { const up = path.dirname(at); if (up === at) return ''; tail.unshift(path.basename(at)); at = up; } }
+  const r = path.relative(fs.realpathSync.native(dir), path.join(at, ...tail)); return r && !r.startsWith('..') && !path.isAbsolute(r) ? r : '';
 }
 // A web page anyone can open. Addresses on your own computer or network are not.
 function site(url) {
@@ -77,7 +77,7 @@ function worker({ start, run, changed, home, never = [], key = () => false, quie
     task = typeof task === 'string' ? task.trim().slice(0, 8000) : ''; if (live()) return 'An agent is already working. Stop it first, or wait.';
     if (now.ready !== 'yes') return 'Claude Code is not ready yet.'; if (!g?.works) return 'This agent cannot work by itself yet.'; if (!task) return 'Write what you want to know first.';
     const bad = badFolder(folder, home); if (bad) return bad;
-    close(); folder = fs.realpathSync(folder); tools = g.works; sites = new Set(); every = false;
+    close(); folder = fs.realpathSync.native(folder); tools = g.works; sites = new Set(); every = false;
     Object.assign(now, { phase: 'starting', agent: g.id, task, folder, steps: [], answer: '', why: '', open: true });
     const lock = { disableAllHooks: true, permissions: { blockReadsOutsideWorkingDirectories: true, blockWritesOutsideWorkingDirectories: true } };
     let c; try { c = child = start(['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--permission-prompt-tool', 'stdio', '--permission-mode', 'default', '--restricted', '--tools', tools.join(','), '--disallowedTools', 'mcp__*', '--strict-mcp-config', '--setting-sources', '', '--settings', JSON.stringify(lock), '--no-session-persistence', '--no-chrome', '--disable-slash-commands', '--max-turns', String(MOST), '--append-system-prompt', orders(g, own, never)], { cwd: folder }); } catch { end('trouble', ENDS.gone); return ''; }
