@@ -1,11 +1,11 @@
 // Account Desk: one window, one isolated browser session per Claude account.
-const { app, BaseWindow, WebContentsView, Menu, ipcMain, session, shell, dialog, systemPreferences, screen, clipboard, safeStorage, nativeImage, Notification } = require('electron');
+const { app, BaseWindow, WebContentsView, Menu, ipcMain, session, shell, dialog, systemPreferences, screen, clipboard, safeStorage, nativeImage, Notification, net, utilityProcess } = require('electron');
 const os = require('os');
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
 const crypto = require('crypto');
-const Talk = require('./talk');
+const Talk = require('./talk'), { voice } = require('./voice');
 const { cleanJobs, packSetup, unpackSetup, WALL, nextLive, cleanClips, tidyTitle, PANEL, hostOf, cleanSite, cleanLast, fanSpots, SERVICES, belongs, cleanIcon, isWeb, cleanAccount: clean, cleanBrief, mergeBrief, cleanLook, THEMES, findWho, label, reorder, grouped, cleanWidth, COLORS, PATTERNS, NARROW, SNAP } = require('./lib');
 
 // These can only be overridden when running from source, for tests.
@@ -101,7 +101,7 @@ const calm = () => { if (soft) return true; try { return systemPreferences.getAn
 const spots = () => { const [w, h] = win.getContentSize(); return fanSpots(state.accounts.map(a => a.service), w, h - TOP); };
 function push() {
   if (!ui || ui.webContents.isDestroyed()) return;
-  const now = { ...state, skin: state.look.theme === 'air' ? 'glass' : state.look.theme, pane, bounds: undefined, version: app.getVersion(), update, dash: page === 'dash', set: page === 'set', talking: page === 'talk', talk, hush: undefined, px: win && !win.isDestroyed() ? Math.max(1, Math.min(4, screen.getDisplayMatching(win.getBounds()).scaleFactor)) : 1, away, calm: calm(), accounts: state.accounts.map((a, i) => ({ ...a, label: label(a, i), kind: a.service === 'other' ? hostOf(a.site) : SERVICES[a.service].name, icon: state.icons[iconKey(a)] || '' })), services: Object.fromEntries(Object.entries(SERVICES).map(([k, v]) => [k, { name: v.name, code: v.code, icon: state.icons[k] || '' }])), icons: undefined, colors: COLORS, patterns: PATTERNS, open: state.accounts.filter(a => views.has(a.id)).map(a => ({ id: a.id, loading: views.get(a.id).webContents.isLoading(), error: views.get(a.id).failed || '' })), live: Object.fromEntries(live), fanOpen, fan: spots(), clips, clipsOpen, note: note && { ...note, text: note.text.trim().slice(0, 90) } };
+  const now = { ...state, skin: state.look.theme === 'air' ? 'glass' : state.look.theme, pane, bounds: undefined, version: app.getVersion(), update, dash: page === 'dash', set: page === 'set', talking: page === 'talk', talk, voice: ears?.now, hush: undefined, px: win && !win.isDestroyed() ? Math.max(1, Math.min(4, screen.getDisplayMatching(win.getBounds()).scaleFactor)) : 1, away, calm: calm(), accounts: state.accounts.map((a, i) => ({ ...a, label: label(a, i), kind: a.service === 'other' ? hostOf(a.site) : SERVICES[a.service].name, icon: state.icons[iconKey(a)] || '' })), services: Object.fromEntries(Object.entries(SERVICES).map(([k, v]) => [k, { name: v.name, code: v.code, icon: state.icons[k] || '' }])), icons: undefined, colors: COLORS, patterns: PATTERNS, open: state.accounts.filter(a => views.has(a.id)).map(a => ({ id: a.id, loading: views.get(a.id).webContents.isLoading(), error: views.get(a.id).failed || '' })), live: Object.fromEntries(live), fanOpen, fan: spots(), clips, clipsOpen, note: note && { ...note, text: note.text.trim().slice(0, 90) } };
   ui.webContents.send('state', now);
   for (const v of [fan, pop]) if (!v.webContents.isDestroyed()) v.webContents.send('state', { ...now, talk: null });
 }
@@ -458,6 +458,15 @@ async function ask(id, text) {
   await writeClip(text);
   return 'Your question is copied. Click the message box and press Ctrl+V.';
 }
+// Voice: the microphone is only for the app's own screen, and your speech becomes text on this computer (see voice.js).
+let ears = null;
+function hearing() {
+  const own = wc => !!wc && wc === ui?.webContents && wc.getURL() === UI, d = session.defaultSession;
+  d.setPermissionRequestHandler((wc, perm, cb, x) => cb(own(wc) && perm === 'media' && (x.mediaTypes || []).every(t => t === 'audio'))); d.setPermissionCheckHandler((wc, perm, _o, x) => own(wc) && perm === 'media' && x.mediaType !== 'video');
+  ears = voice({ dir: path.join(app.getPath('userData'), 'Voice'), from: fake('DESK_VOICE') || undefined, load: (u, o) => net.fetch(u, o), fork: () => utilityProcess.fork(path.join(__dirname, 'hear.js'), [], { serviceName: 'Account Desk voice' }), changed: push });
+}
+// The newest answer in the chat that is open in an account, to read it to you. It is not kept.
+async function answer(id) { if (!acc(id) || acc(id).service === 'other') return ''; const p = await inPage(id, readerFor(id)); return p && !p.busy && !p.stop ? String(p.answer || '').slice(0, 6000) : ''; }
 // Talk: accounts pass answers to each other. The app types each message into the real chat and you press Enter there.
 // Nothing here can send: there is no code that presses Enter or a send button. The conversation lives in memory only.
 let restTimer = null;
@@ -617,7 +626,7 @@ function spring(open, focus) {
 
 function handle(name, fn) {
   // Only the app's own sidebar and bubbles may call these, never a web page.
-  ipcMain.handle(name, (e, ...a) => { if (!(e.sender === ui.webContents && e.senderFrame?.url === UI) && !(e.sender === fan.webContents && e.senderFrame?.url === FAN) && !(e.sender === fx.webContents && e.senderFrame?.url === FX && name === 'fx') && !(e.sender === pop.webContents && e.senderFrame?.url === NOTE && ['ready', 'keep', 'dismiss'].includes(name)) || (/^(talk|find|unfind|backup|restore)/.test(name) && e.sender !== ui.webContents)) throw new Error('Not allowed'); return fn(...a); });
+  ipcMain.handle(name, (e, ...a) => { if (!(e.sender === ui.webContents && e.senderFrame?.url === UI) && !(e.sender === fan.webContents && e.senderFrame?.url === FAN) && !(e.sender === fx.webContents && e.senderFrame?.url === FX && name === 'fx') && !(e.sender === pop.webContents && e.senderFrame?.url === NOTE && ['ready', 'keep', 'dismiss'].includes(name)) || (/^(talk|find|unfind|backup|restore|voice|hear|answer)/.test(name) && e.sender !== ui.webContents)) throw new Error('Not allowed'); return fn(...a); });
 }
 handle('ready', () => push());
 handle('go', id => go(String(id)));
@@ -627,6 +636,8 @@ handle('settings', settings);
 handle('talkPage', talkPage); handle('talkStart', talkStart); handle('talkPlace', talkPlace); handle('talkStop', talkStop);
 handle('talkClear', () => { if (talk && !LIVE.includes(talk.phase)) { talk = null; push(); } });
 handle('fx', fxSays); handle('face', dress); handle('find', find); handle('unfind', () => unfind(true)); handle('backup', backup); handle('restore', restore);
+handle('voice', what => { if (what === 'get') ears.get(); else if (what === 'stop') ears.cancel(); else if (what === 'drop') ears.drop(); });
+handle('hear', sound => ears.hear(sound)); handle('answer', id => answer(String(id)));
 handle('clips', shelf); handle('keep', keepNote); handle('dismiss', dismiss); handle('pasteClips', pasteClips);
 handle('copyClip', async id => { const c = clips.find(c => c.id === id); if (c) await writeClip(c.text); });
 handle('dropClip', id => { clips = id === 'all' ? [] : clips.filter(c => c.id !== id); saveClips(); push(); });
@@ -709,6 +720,7 @@ function menu() {
       { type: 'separator' },
       { label: 'Dashboard', accelerator: 'CmdOrCtrl+0', click: dashboard },
       { label: 'Talk', accelerator: 'CmdOrCtrl+Shift+L', click: talkPage },
+      { label: 'Speak', accelerator: 'CmdOrCtrl+Shift+M', click: () => { ui.webContents.focus(); ui.webContents.send('mic'); } },
       { label: 'Clips', accelerator: 'CmdOrCtrl+Shift+K', click: shelf },
       { label: 'Settings', accelerator: 'CmdOrCtrl+,', click: settings },
       { label: 'Tuck accounts away', accelerator: 'CmdOrCtrl+Shift+T', click: tuck },
@@ -780,6 +792,7 @@ app.setAppUserModelId('desk.account.app');
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
-  app.whenReady().then(() => { state = load(); loadClips(); menu(); create(); watchUpdates(); app.on('activate', () => { if (!win) create(); }); });
+  app.whenReady().then(() => { state = load(); hearing(); loadClips(); menu(); create(); watchUpdates(); app.on('activate', () => { if (!win) create(); }); });
+  app.on('will-quit', () => ears?.end());
   app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
 }

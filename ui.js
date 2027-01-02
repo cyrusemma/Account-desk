@@ -144,7 +144,7 @@ function settings() {
   if (sliding === null) $('sheer').value = s.look.sheer; $('sheer').style.setProperty('--at', (sliding ?? s.look.sheer) + '%'); $('light').setAttribute('aria-pressed', !s.look.smoke); $('smoke').setAttribute('aria-pressed', s.look.smoke);
   $('airnote').textContent = s.pane ? 'Slide right to see more of your desktop.' : 'Seeing the desktop needs Windows 11. Here the glass lies over your account colour or picture.';
   $('gl').hidden = s.look.theme !== 'glass'; $('frost').setAttribute('aria-pressed', !s.look.clear); $('clear').setAttribute('aria-pressed', s.look.clear);
-  $('mo').checked = s.look.motion; $('bu').checked = s.look.buddy; $('re').checked = s.look.rest; $('rs').checked = s.look.resume; $('fa').checked = s.look.face; $('te2').checked = s.look.tell; $('hi').checked = s.look.hints;
+  $('mo').checked = s.look.motion; $('bu').checked = s.look.buddy; $('re').checked = s.look.rest; $('rs').checked = s.look.resume; $('fa').checked = s.look.face; $('te2').checked = s.look.tell; $('al').checked = s.look.aloud; $('vst').textContent = s.voice.getting ? `Downloading, ${Math.round(s.voice.done / s.voice.of * 100)}%` : s.voice.ready ? 'Ready. It works on this computer, without internet. Your voice is never sent or saved.' : s.voice.why || `Needs one download of ${Math.round(s.voice.of / 1e6)} MB. Your voice never leaves this computer.`; $('vdl').textContent = s.voice.getting ? 'Stop' : s.voice.ready ? 'Remove' : 'Download'; $('hi').checked = s.look.hints;
   for (const b of $('np').children) b.setAttribute('aria-pressed', +b.dataset.m === s.look.nap);
   for (const b of $('cs').children) b.setAttribute('aria-pressed', b.dataset.m === s.look.clips);
   for (const b of $('sm').children) { b.setAttribute('aria-pressed', b.dataset.m === s.look.swoosh); b.disabled = !s.look.motion; }
@@ -245,6 +245,7 @@ document.querySelectorAll('[data-side]').forEach(b => b.onclick = () => desk.sid
 $('ck').onclick = async () => { $('chk').textContent = 'Checking…'; $('chk').textContent = await desk.check(); };
 $('cb').onclick = $('cx').onclick = () => desk.clips(); $('cp').onclick = () => put(picked); $('ca').onclick = async () => tell(await desk.addClip() || 'Added.');
 $('cz').onclick = () => { if ($('cz').dataset.sure) { delete $('cz').dataset.sure; $('cz').textContent = 'Clear all'; desk.dropClip('all'); } else { $('cz').dataset.sure = 1; $('cz').textContent = 'Press again to clear'; setTimeout(() => { delete $('cz').dataset.sure; $('cz').textContent = 'Clear all'; }, 3000); } };
+$('al').onchange = () => desk.look({ aloud: $('al').checked }); $('vdl').onclick = () => desk.voice(s.voice.getting ? 'stop' : s.voice.ready ? 'drop' : 'get');
 $('te2').onchange = () => desk.look({ tell: $('te2').checked });
 $('bks').onclick = async () => { $('bkm').textContent = await desk.backup(); }; $('bkl').onclick = async () => { $('bkm').textContent = await desk.restore(); };
 $('fa').onchange = () => desk.look({ face: $('fa').checked }); $('np').onclick = e => { if (e.target.dataset.m) desk.look({ nap: +e.target.dataset.m }); };
@@ -303,6 +304,6 @@ desk.onFind(() => { $('fb').hidden = false; document.body.classList.add('finding
 desk.onFound(r => { $('fn').textContent = !r ? '' : r.of ? `${r.at} of ${r.of}` : 'Not found'; });
 $('fq').oninput = () => desk.find($('fq').value); $('fb').onsubmit = e => { e.preventDefault(); desk.find($('fq').value); }; $('fup').onclick = () => desk.find($('fq').value, true); $('fz').onclick = () => unfind();
 $('fb').onkeydown = e => { if (e.key === 'Escape') { e.stopPropagation(); unfind(); } if (e.key === 'Enter' && e.shiftKey) { e.preventDefault(); desk.find($('fq').value, true); } };
-desk.onState(n => { if (s && (n.active !== s.active || n.dash || n.set || n.talking)) unfind(true); const nar = n.narrow && !s?.narrow; if (s && n.active !== s.active) show(); s = n; if (editing && (!s.set || !s.accounts.some(a => a.id === editing))) unform(); if (nar || n.tuck) show(); draw(); });
+desk.onState(n => { if (s && (n.active !== s.active || n.dash || n.set || n.talking)) unfind(true); const nar = n.narrow && !s?.narrow; if (s && n.active !== s.active) show(); s = n; if (editing && (!s.set || !s.accounts.some(a => a.id === editing))) unform(); if (nar || n.tuck) show(); draw(); offer(); aloud(); });
 setupDash(); setupTalk();
 desk.ready();

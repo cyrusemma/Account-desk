@@ -90,7 +90,7 @@ function dashboard() {
   const can = s.accounts.filter(c => c.service !== 'other'), names = JSON.stringify([s.look.brain, can.map(c => [c.id, c.label])]);
   if ($('dqt').dataset.names !== names) { const was = $('dqt').value; $('dqt').dataset.names = names; $('dqt').replaceChildren(...[...s.look.brain && can.length > 1 ? [{ id: 'auto', label: 'the brain' }] : [], ...can].map(c => { const o = el('option', '', 'Ask ' + c.label); o.value = c.id; return o; })); $('dqt').value = s.look.brain && can.length > 1 ? 'auto' : can.some(c => c.id === was) ? was : can[0]?.id || ''; }
   if (opening) { if (s.look.brain && can.length > 1) $('dqt').value = 'auto'; else if (can.some(c => c.id === chosen)) $('dqt').value = chosen; $('dq').focus(); }
-  $('dqf').hidden = !can.length;
+  $('dqf').hidden = !can.length; if (!V.on && !V.busy) micState();
 }
 
 // While you type: ask the chosen account, or jump to an account or chat with those words in its name.
@@ -121,13 +121,13 @@ async function send() {
   // In the brain you first see the question travel to the part that gets it.
   if (s.look.brain && !calmNow()) { $('dqs').hidden = true; seek([]); flying = true; B.sent = { id, part, t: performance.now() }; wake(); await new Promise(r => setTimeout(r, 950)); flying = false; if (!s.dash) return; }
   const m = await desk.ask(id, text);
-  if (!m) return;
-  // The page is open by now, so the title bar carries the message.
-  told = m; draw(); clearTimeout(flashing); flashing = setTimeout(() => { told = ''; draw(); }, 7000);
+  if (m) note(m);
 }
+// The title bar carries a message for a few seconds.
+function note(m) { told = m; draw(); clearTimeout(flashing); flashing = setTimeout(() => { told = ''; draw(); }, 7000); }
 let told = '';
 function setupDash() {
-  setupBrain();
+  setupBrain(); setupSpeak();
   $('dcr').onclick = () => $('dq').focus();
   $('dnd').ondblclick = e => { const n = e.target.closest('[data-node]'); if (n) desk.go(n.dataset.node); };
   $('dq').oninput = () => suggest($('dq').value); $('dqt').onchange = () => { if ($('dqt').value !== 'auto') choose($('dqt').value); suggest($('dq').value); $('dq').focus(); };

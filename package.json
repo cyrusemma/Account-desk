@@ -7,7 +7,7 @@
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "test": "node test/app.test.js && node test/talk.test.js && node test/icon.test.js && node test/extras.test.js && node test/brain.test.js",
+    "test": "node test/app.test.js && node test/talk.test.js && node test/icon.test.js && node test/extras.test.js && node test/brain.test.js && node test/voice.test.js",
     "pack": "electron-builder --win --publish never"
   },
   "devDependencies": {
@@ -35,6 +35,10 @@
       "mark.js",
       "face.js",
       "dash.js",
+      "voice.js",
+      "hear.js",
+      "mic.js",
+      "speak.js",
       "brain.js",
       "brain3d.js",
       "brain-mesh.js",
@@ -74,6 +78,7 @@
     }
   },
   "dependencies": {
-    "electron-updater": "^6.8.11"
+    "electron-updater": "^6.8.11",
+    "sherpa-onnx": "^2.0.4"
   }
 }
