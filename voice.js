@@ -1,6 +1,6 @@
 // Hearing you. The app turns your speech into text on this computer, with a small speech model that it downloads once, when you say so.
 // Your voice is never sent anywhere and never saved. hear.js does the work in a process of its own, which closes when it is not used.
-const fs = require('fs'), path = require('path'), crypto = require('crypto');
+const fs = require('fs'), path = require('path'), crypto = require('crypto'), { once } = require('events');
 const AT = 'https://huggingface.co/csukuangfj/sherpa-onnx-moonshine-tiny-en-int8/resolve/bf2b762c076d8ea61e2af0b3851c9564fb77552e/';
 // Each file must be exactly the one we tested. Anything else is thrown away.
 const FILES = [
@@ -26,10 +26,11 @@ function voice({ dir, load, fork, changed, from = AT, files = FILES }) {
       for (const [name, size, sum] of files) {
         const to = path.join(dir, name), part = to + '.part'; if (sizeOf(to) === size) { now.done += size; continue; }
         const r = await load(from + name, { signal: stop.signal }); if (!r.ok || !r.body) throw new Error('site');
-        const hash = crypto.createHash('sha256'), out = fs.createWriteStream(part); let got = 0;
+        const hash = crypto.createHash('sha256'), out = fs.createWriteStream(part); let got = 0, bad = null; out.on('error', e => { bad = e; });
         try {
-          for await (const c of r.body) { got += c.length; if (got > size) throw new Error('wrong'); hash.update(c); if (!out.write(c)) await new Promise((ok, no) => { out.once('drain', ok); out.once('error', no); }); now.done += c.length; if (Date.now() - told > 250) { told = Date.now(); changed(); } }
-        } finally { await new Promise(ok => { out.once('error', ok); out.end(ok); }); }
+          for await (const c of r.body) { got += c.length; if (got > size) throw new Error('wrong'); hash.update(c); if (bad) throw bad; if (!out.write(c)) await once(out, 'drain'); now.done += c.length; if (Date.now() - told > 250) { told = Date.now(); changed(); } }
+        } finally { if (!bad) await new Promise(ok => { out.once('close', ok); out.end(); }); }
+        if (bad) throw bad;
         if (got !== size || hash.digest('hex') !== sum) { fs.rmSync(part, { force: true }); throw new Error('wrong'); }
         fs.renameSync(part, to);
       }
