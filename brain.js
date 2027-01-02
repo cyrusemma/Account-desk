@@ -73,7 +73,7 @@ function folders(items, code) {
   return [...out.values()];
 }
 
-const B = { nodes: [], lines: [], key: '', heat: 0, yaw: -1, pitch: .16, x: 0, y: 0, z: 1, fit: true, over: null, part: null, topic: '', words: [], bound: null, S: 1, K: 250, homes: [], jobs: {}, tags: [], shut: new Map(), frame: 0, grab: null, rest: 0, sent: null, side: 'folders' };
+const B = { nodes: [], lines: [], key: '', heat: 0, yaw: -1, pitch: .16, x: 0, y: 0, z: 1, fit: true, over: null, part: null, topic: '', words: [], bound: null, S: 1, K: 250, homes: [], jobs: {}, tags: [], shut: new Map(), frame: 0, grab: null, rest: 0, sent: null, side: 'folders', agent: '', sect: 'can', chats: [], base: null, fly: 0, draft: '', kind: 'can' };
 const PAPER = '#eaf1f8', OWN = { link: '#dfe8f2', route: '#ffdf8a', keep: '#9ff0d0', guard: '#ff7b7b', pulse: '#aebccb' }, calmNow = () => !document.body.classList.contains('motion');
 const showing = () => s?.dash && s.look.brain;
 const dot = (id, make) => Object.assign(B.nodes.find(n => n.id === id) || { vx: 0, vy: 0, vz: 0, ...make() }, { id });
@@ -92,12 +92,13 @@ function homes() {
 const within = (x, y, z, n) => { const k = B.K; if ((x / (.6 * k)) ** 2 + ((y - .1 * k) / (.52 * k)) ** 2 + (z / (.82 * k)) ** 2 > 1) return false; if (!n?.a) return true; const own = Math.hypot(n.home.x - x, n.home.y - y, n.home.z - z); return B.homes.every(h => Math.hypot(h.x - x, h.y - y, h.z - z) >= own - 6); };
 
 function brain() {
-  if (!showing()) { cancelAnimationFrame(B.frame); B.frame = 0; B.key = ''; B.fit = true; B.over = B.part = B.sent = B.bound = null; return; }
+  if (!showing()) { cancelAnimationFrame(B.frame); B.frame = 0; B.key = ''; B.fit = true; B.base = null; B.agent = ''; B.over = B.part = B.sent = B.bound = null; return; }
   if (!Shape.at) { Shape.load().then(brain); return; }
+  if (B.base) { Object.assign(B, B.base); B.base = null; }
   const chats = [];
   const tree = s.accounts.map(a => { const urls = new Set(), items = []; for (const i of [...a.brief.items, a.last]) if (i && !urls.has(i.url)) { urls.add(i.url); items.push({ kind: 'chat', ...i }); } return { a, folders: folders(items, s.services[a.service].code) }; });
   for (const t of tree) for (const f of t.folders) for (const i of f.items) chats.push({ ...i, a: t.a, who: t.a.id, folder: f });
-  B.jobs = crew(s.accounts, s.jobs);
+  B.jobs = crew(s.accounts, s.jobs); B.chats = chats;
   const about = topics(chats), key = JSON.stringify([s.accounts.map(a => a.id), B.jobs, chats.map(c => [c.who, c.folder.key, c.url, c.title]), about]), grown = key !== B.key, first = !B.key;
   B.key = key;
   if (grown) { B.S = Math.cbrt(Math.max(1, chats.length / 40)); B.K = 250 * B.S; B.homes = homes(); }
@@ -115,18 +116,19 @@ function brain() {
   }
   Object.assign(B, { nodes, lines });
   if (B.topic && !partOf(B.topic) && !nodes.some(n => n.id === B.topic)) B.topic = '';
-  $('bno').hidden = chats.length > 0;
+  $('bno').hidden = chats.length > 0 || !!B.agent;
   $('bcv').setAttribute('aria-label', `A 3D brain. Each of its parts has a job, done by one of your ${s.accounts.length} accounts. It holds ${chats.length} chats, joined by ${about.length} topics. The same parts and chats are in the lists beside it.`);
-  const held = document.activeElement?.closest?.('.bacc')?.dataset.id;
+  const held = document.activeElement?.closest?.('.bacc')?.dataset.id; const were = new Map([...$('bac').children].map(b => [b.dataset.id, b.style.cssText])); // they stay where they were until the next picture
   $('bac').replaceChildren(...s.accounts.map(a => {
     const b = el('button', 'bacc ' + state(a)), k = badge(a), st = state(a);
-    b.style.setProperty('--a', a.color); b.dataset.id = a.id; b.setAttribute('aria-pressed', !B.topic && a.id === chosen); b.setAttribute('aria-label', a.label + (st === 'busy' ? ', writing an answer' : st === 'done' ? ', answer ready' : ''));
+    b.style.cssText = were.get(a.id) || 'opacity: 0'; b.style.setProperty('--a', a.color); b.dataset.id = a.id; b.setAttribute('aria-pressed', !B.topic && a.id === chosen); b.setAttribute('aria-label', a.label + (st === 'busy' ? ', writing an answer' : st === 'done' ? ', answer ready' : ''));
     b.append(k, el('b', '', a.label)); b.onclick = () => a.id === chosen && !B.topic ? desk.go(a.id) : pick(a.id); return b;
   }));
   if (held) $('bac').querySelector(`[data-id="${held}"]`)?.focus();
   if (grown) shelves(tree);
-  organs();
-  if (grown) { B.heat = first ? 1 : Math.max(B.heat, .5); if (calmNow()) { for (let h = 1; h > .02; h *= .95) step(nodes, lines, h, within); B.heat = 0; } else if (first) for (let i = 0; i < 6; i++) step(nodes, lines, 1, within); if (B.fit) frameAll(1); }
+  organs(); $('bac').hidden = !!B.agent;
+  if (grown) { B.heat = first ? 1 : Math.max(B.heat, .5); if (calmNow()) { for (let h = 1; h > .02; h *= .95) step(nodes, lines, h, within); B.heat = 0; } else if (first) for (let i = 0; i < 6; i++) step(nodes, lines, 1, within); if (B.fit && !B.agent) frameAll(1); }
+  if (B.agent) { B.base = { nodes, lines }; B.heat = 0; branch(); }
   wake();
 }
 // The folders of one account are neighbours in colour, so you can tell them apart and still see whose they are.
@@ -140,18 +142,19 @@ function shelves(tree) {
 }
 // The parts of the brain as a list. Pointing at one lights it up.
 function organs() {
-  for (const k of ['folders', 'parts']) $(k === 'parts' ? 'bsp' : 'bsf').setAttribute('aria-pressed', B.side === k);
-  $('btf').hidden = B.side !== 'folders'; $('btp').hidden = B.side !== 'parts'; if (B.side !== 'parts') return;
+  for (const [k, e] of [['folders', 'f'], ['parts', 'p'], ['agents', 'g']]) { $('bs' + e).setAttribute('aria-pressed', B.side === k); $('bt' + e).hidden = B.side !== k; }
+  if (B.side === 'agents') return roster(); if (B.side !== 'parts') return;
   const held = document.activeElement?.dataset?.part, tint = paints();
   $('btp').replaceChildren(...PARTS.map(p => { const a = owner(p), b = point(el('button'), () => { B.part = p; }, () => { if (B.part === p) B.part = null; }); b.dataset.part = p.id; b.style.setProperty('--a', tint[p.n]); b.setAttribute('aria-pressed', B.topic === 'p' + p.id); b.append(el('i'), el('b', '', p.job || p.does), el('span', '', p.name + (a ? ', ' + a.label : ''))); b.onclick = () => select(p); return b; }));
   if (held) $('btp').querySelector(`[data-part="${held}"]`)?.focus();
 }
-function pick(id) { B.topic = ''; choose(id); }
-function select(p) { B.topic = B.topic === 'p' + p.id ? '' : 'p' + p.id; B.rest = performance.now() + 6000; if (B.topic) front(p); choose(chosen); }
+function pick(id) { B.topic = ''; openAgent(''); choose(id); }
+function select(p) { openAgent(''); B.topic = B.topic === 'p' + p.id ? '' : 'p' + p.id; B.rest = performance.now() + 6000; if (B.topic) front(p); choose(chosen); }
 // Turns the brain the short way round until the part is in front.
 function front(p) { const m = Shape.mid[p.id + 1]; if (p.job) B.aim = { yaw: -Math.atan2(Math.abs(m[0]) + .12, m[2]), pitch: Math.max(-.5, Math.min(.7, m[1] * .8)) }; }
 // The chosen topic, folder or part takes the place of the chosen account in the panel on the right.
 function subject() {
+  if (B.agent) return sheet();
   const p = partOf(B.topic), n = B.nodes.find(n => n.id === B.topic), h = el('header'), t = el('div'), body = el('div', 'body'), b = el('button', 'pri', 'Clear');
   if (p) {
     const a = owner(p); t.append(el('h2', '', p.job || p.does), el('p', '', p.name)); h.append(t); body.append(el('h3', '', 'In your head'), el('p', 'work', p.head), el('h3', '', 'In Account Desk'), el('p', 'work', p.here));
@@ -159,6 +162,7 @@ function subject() {
       const l = el('label', 'who', 'Who does this'), q = el('select'); q.append(...s.accounts.filter(a => a.service !== 'other').map(a => { const o = el('option', '', a.label); o.value = a.id; return o; })); q.value = a.id; q.onchange = () => desk.job(p.id, q.value); l.append(q); body.append(l);
       b.textContent = `Ask the ${p.job}`; b.onclick = () => { $('dqt').value = a.id; $('dq').focus(); };
     } else b.onclick = () => pick(chosen);
+    const live = AGENTS.filter(g => g.part === p.id); if (live.length) body.append(el('h3', '', live.length === 1 ? 'The agent here' : 'The agents here'), ...live.map(g => { const q = el('button', 'goag', g.name); q.onclick = () => showAgent(g.id); return q; }));
     $('ddl').style.setProperty('--a', a?.color || OWN[p.id]); $('ddl').replaceChildren(h, body, b); return true;
   }
   if (!n) return false;
@@ -167,8 +171,58 @@ function subject() {
   ul.append(...n.of.map(d => { const li = el('li', 'has'), x = el('button'), k = badge(d.a), w = el('span', 't'); k.style.setProperty('--a', d.a.color); w.append(el('b', '', d.title), el('span', '', d.a.label)); x.append(k, w); x.title = d.title; x.onclick = () => desk.open(d.a.id, d.url); li.append(x); return li; }));
   body.append(ul); b.onclick = () => pick(chosen); $('ddl').replaceChildren(h, body, b); return true;
 }
+// An agent has its own small brain: fly into its part and its job sheet grows out of it as folders.
+const agentNow = () => AGENTS.find(g => g.id === B.agent);
+const mineOf = g => { const words = new Set((g.words || PARTS.find(p => p.id === g.part).words || '').split(' ')); return B.chats.filter(c => (c.title.toLowerCase().match(/[\p{L}]+/gu) || []).some(w => words.has(w))).slice(0, 7); };
+// Every line of a sheet: { t: the words, own: you wrote it, url, a: the account of a chat }.
+const linesOf = (g, k) => k === 'work' ? mineOf(g).map(c => ({ t: c.title, url: c.url, a: c.a })) : k === 'from' ? g.from.map(([t, url]) => ({ t, url })) : [...g[k].map(t => ({ t })), ...(s.agents?.[g.id]?.[k] || []).map(t => ({ t, own: true }))];
+function openAgent(id) { if (B.agent === id) return; B.agent = id; B.sect = 'can'; B.draft = ''; B.over = B.part = null; B.fit = true; B.fly = performance.now() + 1400; if (!id && B.base) { Object.assign(B, B.base); B.base = null; } if (!id) B.aim = { yaw: -1, pitch: .16 }; }
+function showAgent(id) { B.topic = ''; openAgent(id); B.side = 'agents'; if (Shape.at) front(PARTS.find(p => p.id === agentNow().part)); choose(chosen); }
+function section(k) { B.sect = k; choose(chosen); $('ddl').querySelector(`[data-sect="${k}"]`)?.scrollIntoView({ block: 'nearest' }); }
+// Lays the sheet out flat to you, around the middle of the agent's part. The open folder is on the right with its lines under each other.
+function branch() {
+  const g = agentNow(), p = PARTS.find(p => p.id === g.part), m = Shape.mid[p.id + 1], yaw = p.job ? -Math.atan2(Math.abs(m[0]) + .12, m[2]) : -1, pitch = p.job ? Math.max(-.5, Math.min(.7, m[1] * .8)) : .16, spot = B.spot = mid3(p.id, 1, .8), tone = owner(p)?.color || OWN[p.id], nodes = [], lines = [];
+  // From flat (right, up, towards you) back to the brain's own directions: the turn of Shape.turn, undone.
+  const place = (X, Y, Z = 0) => { const a = Math.cos(yaw), b = Math.sin(yaw), d = Math.cos(pitch), e = Math.sin(pitch), y = Y * d + Z * e, q = Z * d - Y * e; return { x: spot.x + (X * a - q * b) * B.K, y: spot.y + y * B.K, z: spot.z + (X * b + q * a) * B.K }; };
+  const hub = { id: 'g' + g.id, type: 'folder', core: true, title: g.name, color: tone, r: 9, ...place(-.13, 0, .04) }; nodes.push(hub);
+  const shown = SHEET.map(([k, title, color]) => ({ k, title, color, list: linesOf(g, k) })).filter(f => f.list.length || f.k === B.sect), at = Math.max(0, shown.findIndex(f => f.k === B.sect)), n = shown.length;
+  shown.forEach((f, i) => {
+    const open = i === at, turn = ((i - at + n) % n) / n * Math.PI * 2, X = open ? .0 : -.13 + Math.cos(turn) * .17, Y = open ? 0 : Math.sin(turn) * .25, dir = { id: 'g' + g.id + f.k, type: 'folder', sect: f.k, title: f.title, color: f.color, r: 5.5, of: f.list, ...place(X, Y, open ? .05 : 0) };
+    nodes.push(dir); lines.push({ a: hub, b: dir, color: f.color, wide: 1 });
+    f.list.forEach((l, j) => { const c = f.list.length, k = j - (c - 1) / 2, b = Math.atan2(Y, X + .13) + k * .3, q = open ? place(.19 + (Math.abs(k) < 1 ? .015 : 0), -k * Math.min(.082, .62 / c), .05) : place(X + Math.cos(b) * .1, Y + Math.sin(b) * .1, (j % 3 - 1) * .05); const leaf = { id: dir.id + j, type: 'rule', sect: f.k, title: l.t, url: l.url, a: l.a, own: l.own, color: l.a?.color || f.color, r: 2.6, ...q }; nodes.push(leaf); lines.push({ a: dir, b: leaf, color: f.color }); });
+  });
+  Object.assign(B, { nodes, lines });
+}
+// The list of agents. The open one shows its folders.
+function roster() {
+  const held = document.activeElement?.dataset?.agent;
+  $('btg').replaceChildren(...AGENTS.flatMap(g => {
+    const p = PARTS.find(p => p.id === g.part), a = owner(p), b = point(el('button'), () => { if (!B.agent) B.part = p; }, () => { if (B.part === p) B.part = null; }), on = g.id === B.agent;
+    b.dataset.agent = g.id; b.style.setProperty('--a', a?.color || OWN[p.id]); b.setAttribute('aria-expanded', on); b.append(el('i'), el('b', '', g.name), el('span', '', g.role)); b.onclick = () => on ? pick(chosen) : showAgent(g.id);
+    return [b, ...(on ? SHEET.map(([k, title, color]) => { const q = el('button', 'sub'); q.style.setProperty('--a', color); q.setAttribute('aria-pressed', B.sect === k); q.append(el('i', 'dir'), el('b', '', title), el('small', '', linesOf(g, k).length)); q.onclick = () => section(k); return q; }) : [])];
+  }));
+  if (held) $('btg').querySelector(`[data-agent="${held}"]`)?.focus({ preventScroll: true });
+  if (B.agent && B.shown !== B.agent) $('btg').scrollTop = $('btg').querySelector('[aria-expanded=true]').offsetTop - $('btg').offsetTop - 4; B.shown = B.agent;
+}
+// The job sheet in the panel on the right, with a place to add your own lines.
+function sheet() {
+  const g = agentNow(), p = PARTS.find(p => p.id === g.part), a = owner(p), box = $('ddl'), same = box.dataset.agent === g.id, was = same ? box.querySelector('.body')?.scrollTop || 0 : 0, typing = same && document.activeElement?.id === 'agt';
+  const h = el('header'), t = el('div'), body = el('div', 'body'), back = el('button', 'pri', 'Back to the brain'); t.append(el('h2', '', g.name), el('p', '', p.name + (a ? ', ' + a.label : ''))); h.append(t); back.onclick = () => pick(chosen);
+  body.append(el('p', 'work', g.role), el('p', 'soon', p.job === g.name ? `Today: ask it a question and ${a ? a.label : 'an account'} answers after you press Enter. Working by itself is not built yet.` : 'This is its job sheet. The agent itself is not built yet.'));
+  for (const [k, title, color] of SHEET) {
+    const list = linesOf(g, k), ul = el('ul', 'lines'), head = el('h3', '', title); head.dataset.sect = k; ul.style.setProperty('--a', color); if (!list.length) continue;
+    ul.append(...list.map(l => { const li = el('li', l.own ? 'own' : ''); if (l.url) { const b = el('button', '', l.t); b.title = l.a ? l.t : l.url; b.onclick = () => l.a ? desk.open(l.a.id, l.url) : desk.source(l.url); li.append(b); } else li.append(el('span', '', l.t)); if (l.own) { const x = el('button', 'drop', '×'); x.setAttribute('aria-label', 'Remove: ' + l.t); x.onclick = () => { const now = s.agents[g.id]; desk.agent(g.id, { ...now, [k]: now[k].filter(v => v !== l.t) }); }; li.append(x); } return li; }));
+    body.append(head, ul);
+    if (k === 'not') { const all = el('ul', 'lines'); all.style.setProperty('--a', color); all.append(...NEVER.map(v => { const li = el('li'); li.append(el('span', '', v)); return li; })); body.append(el('h3', '', 'No agent may'), all, el('h3', '', 'How it should work'), el('p', 'work', g.knows)); }
+  }
+  const f = el('form', 'addl'), q = el('select'), i = el('input'), b = el('button', '', 'Add'); q.append(...SHEET.slice(0, 3).map(([k, v]) => { const o = el('option', '', v); o.value = k; return o; })); q.value = B.kind; q.onchange = () => { B.kind = q.value; }; q.setAttribute('aria-label', 'Where your line goes'); i.id = 'agt'; i.maxLength = 140; i.placeholder = 'For example: keep my posts short'; i.setAttribute('aria-label', 'Your own line'); i.value = B.draft; i.oninput = () => { B.draft = i.value; };
+  f.onsubmit = e => { e.preventDefault(); const v = i.value.trim(), now = s.agents?.[g.id] || {}; if (!v) return; B.draft = ''; i.value = ''; B.sect = q.value; desk.agent(g.id, { ...now, [q.value]: [...(now[q.value] || []), v] }); };
+  f.append(i, q, b); body.append(el('h3', '', 'Add your own line'), f, el('p', 'soon', 'Your lines are added to its instructions. They cannot take away what it must not do.'));
+  box.style.setProperty('--a', a?.color || OWN[p.id]); box.dataset.agent = g.id; box.replaceChildren(h, body, back); body.scrollTop = was; if (typing) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } return true;
+}
 // What is lit: the dots that fit the words in the box, or the one under the mouse, or the chosen topic, each with what it touches.
 function lit() {
+  if (B.agent) { const n = B.over; if (!n) return null; const on = new Set([n]); for (const l of B.lines) { if (l.a === n) on.add(l.b); if (l.b === n) on.add(l.a); } return on; }
   if (B.words.length) { const hit = B.nodes.filter(n => B.words.every(w => (n.title + ' ' + (n.a?.label || '')).toLowerCase().includes(w))); if (hit.length || !B.bound) return new Set(hit); }
   const p = B.part || B.bound || partOf(B.topic), a = p && owner(p), n = B.over || (p ? B.nodes.find(n => n.id === 'a' + a?.id) : B.nodes.find(n => n.id === B.topic));
   if (!n) return p ? new Set() : null;
@@ -195,7 +249,9 @@ function roads() {
 const cam = () => { const c = $('bcv'), t = performance.now(); return { yaw: B.yaw, pitch: B.pitch, x: B.x, y: B.y, z: B.z, K: B.K, up: calmNow() ? 0 : Math.sin(t / 1500) * .022 * B.K, w: c.clientWidth, h: c.clientHeight }; };
 function frameAll(k) {
   const c = $('bcv'), w = c.clientWidth, h = c.clientHeight; if (!w) return;
-  const z = Math.max(.1, Math.min(w / 2.25, h / 1.92)) / B.K; B.z += (z - B.z) * k; B.x -= B.x * k; B.y -= (B.y + h * .025) * k;
+  const z = Math.max(.1, Math.min(w / 2.25, h / 1.92)) / B.K; if (!B.agent) { B.z += (z - B.z) * k; B.x -= B.x * k; B.y -= (B.y + h * .025) * k; return; }
+  // Close to one agent: its part of the brain comes to the middle.
+  B.z += (z * 2.2 - B.z) * k; const q = Shape.turn({ ...cam(), x: 0, y: 0, up: 0 })(B.spot.x, B.spot.y, B.spot.z); B.x += (w / 2 - q.x - B.x) * k; B.y += (h / 2 - q.y - B.y) * k;
 }
 function zoom(by, x = $('bcv').clientWidth / 2, y = $('bcv').clientHeight / 2) { const c = $('bcv'), z = Math.max(.25 * c.clientHeight / B.K / 2, Math.min(3.5 * c.clientHeight / B.K / 2, B.z * by)), k = z / B.z; B.x = (B.x - (x - c.clientWidth / 2)) * k + x - c.clientWidth / 2; B.y = (B.y - (y - c.clientHeight / 2)) * k + y - c.clientHeight / 2; B.z = z; B.fit = false; B.rest = performance.now() + 2500; wake(); }
 
@@ -217,9 +273,9 @@ function paints() { const seen = {}; const out = Array(13).fill('#8b97a5'); for 
 function paintBrain(now) {
   const c = $('bcv'), w = c.clientWidth, h = c.clientHeight, p = devicePixelRatio; if (!w || !h || !Shape.at) return;
   if (c.width !== Math.round(w * p) || c.height !== Math.round(h * p)) { c.width = Math.round(w * p); c.height = Math.round(h * p); }
-  const x = c.getContext('2d'), on = lit(), z = B.z, C = cam(), to = Shape.turn(C), tint = paints(), sel = B.part || (B.words.length ? B.bound && !B.nodes.some(n => on?.has(n) && n.type !== 'account' && B.words.every(w => (n.title + ' ' + (n.a?.label || '')).toLowerCase().includes(w))) ? B.bound : null : partOf(B.topic)), ways = roads(), busy = new Set(s.accounts.filter(a => state(a) === 'busy').map(a => a.id));
+  const x = c.getContext('2d'), on = lit(), z = B.z, C = cam(), to = Shape.turn(C), tint = paints(), sel = (agentNow() && PARTS.find(p => p.id === agentNow().part)) || B.part || (B.words.length ? B.bound && !B.nodes.some(n => on?.has(n) && n.type !== 'account' && B.words.every(w => (n.title + ' ' + (n.a?.label || '')).toLowerCase().includes(w))) ? B.bound : null : partOf(B.topic)), ways = roads(), busy = new Set(s.accounts.filter(a => state(a) === 'busy').map(a => a.id));
   const P = new Map(B.nodes.map(n => [n, to(n.x, n.y, n.z)])), at = n => P.get(n) || to(n.x, n.y, n.z), size = Math.max(.62, Math.min(1.5, z * 1.15)), big = Math.max(.72, size), far = q => Math.max(.3, Math.min(1, .68 + q.z / B.K * .5));
-  const hot = Array.from({ length: 13 }, (_, i) => { const q = PARTS.find(q => q.n === i), a = q && owner(q); return !sel && i >= 8 && i < 12 ? .5 : sel ? q === sel ? 1.25 : .16 : on && !B.words.length && B.over?.a ? a?.id === B.over.a.id ? 1.05 : .4 : on ? .45 : a && busy.has(a.id) ? .95 + (calmNow() ? .1 : .2 * Math.sin(now / 420)) : .78; });
+  const hot = Array.from({ length: 13 }, (_, i) => { const q = PARTS.find(q => q.n === i), a = q && owner(q); return !sel && i >= 8 && i < 12 ? .5 : sel ? B.agent ? q === sel ? .6 : .3 : q === sel ? 1.25 : .16 : on && !B.words.length && B.over?.a ? a?.id === B.over.a.id ? 1.05 : .4 : on ? .45 : a && busy.has(a.id) ? .95 + (calmNow() ? .1 : .2 * Math.sin(now / 420)) : .78; });
   if (B.hearing) hot.forEach((_, i) => { hot[i] = Math.min(1.3, .5 + V.loud * 9); }); // it lights up with your voice
   x.setTransform(p, 0, 0, p, 0, 0); x.clearRect(0, 0, w, h); x.lineCap = 'round';
   // The light on the floor, smaller and brighter when the brain sinks towards it. This is what makes it look afloat.
@@ -232,7 +288,7 @@ function paintBrain(now) {
   // Lines bend towards the middle of the brain, like its own fibres do.
   const bend = (a, b, by) => { const m = by || { x: (a.x + b.x) * .36, y: (a.y + b.y) * .36, z: (a.z + b.z) * .36 }; return to(m.x, m.y, m.z); };
   const curve = l => { const a = at(l.a), b = at(l.b); x.beginPath(); x.moveTo(a.x, a.y); if (l.topic || l.road) { const m = l.m = bend(l.a, l.b, l.by); if (l.road && l.say) { const d = Math.hypot(b.x - a.x, b.y - a.y) || 1, bow = Math.max(110 * big, d * .5), s = b.x < a.x ? 1 : -1; m.x = (a.x + b.x) / 2 + (b.y - a.y) / d * bow * -s; m.y = (a.y + b.y) / 2 - Math.abs(b.x - a.x) / d * bow; } x.quadraticCurveTo(m.x, m.y, b.x, b.y); } else x.lineTo(b.x, b.y); x.stroke(); return Math.min(far(a), far(b)); };
-  for (const l of B.lines) { const lights = on && on.has(l.a) && on.has(l.b); x.globalAlpha = (on ? lights ? 1 : .07 : l.topic ? .6 : .95) * Math.min(far(at(l.a)), far(at(l.b))); x.lineWidth = (l.wide || 1) * (lights ? 1.9 : 1.3); x.strokeStyle = l.topic ? PAPER : pale(l.color); curve(l); if (!calmNow() && (!on || lights)) { x.globalAlpha *= .9; x.strokeStyle = '#fff'; x.lineWidth += .9; x.setLineDash([3, 27]); x.lineDashOffset = -now / 34; x.stroke(); x.setLineDash([]); } }
+  for (const l of B.lines) { const lights = on && on.has(l.a) && on.has(l.b); x.globalAlpha = (on ? lights ? 1 : .07 : l.topic ? .6 : .95) * Math.min(far(at(l.a)), far(at(l.b))); x.lineWidth = (l.wide ? 1.1 : .7) * (lights ? 1.6 : 1); x.strokeStyle = l.topic ? PAPER : pale(l.color); curve(l); if (!calmNow() && (!on || lights)) { x.globalAlpha *= .9; x.strokeStyle = '#fff'; x.lineWidth += .5; x.setLineDash([2, 30]); x.lineDashOffset = -now / 34; x.stroke(); x.setLineDash([]); } }
   for (const n of [...B.nodes].sort((a, b) => at(a).z - at(b).z)) {
     const q = at(n), r = n.r * q.k * (n.type === 'account' ? big : size), dim = on && !on.has(n); x.globalAlpha = (dim ? .14 : 1) * far(q);
     if (n.type === 'account') {
@@ -247,14 +303,14 @@ function paintBrain(now) {
   }
   // Messages on their way: bright comets along a lit road. A still picture shows the road with a dot near its end.
   for (const l of ways) {
-    l.road = true; x.globalAlpha = .85; x.strokeStyle = l.color; x.lineWidth = 9 * big; x.globalAlpha = .28; curve(l); x.globalAlpha = 1; x.strokeStyle = pale(l.color); x.lineWidth = 3; if (l.wait) x.setLineDash([3, 7]); curve(l); x.setLineDash([]);
+    l.road = true; x.globalAlpha = .85; x.strokeStyle = l.color; x.lineWidth = 5 * big; x.globalAlpha = .22; curve(l); x.globalAlpha = 1; x.strokeStyle = pale(l.color); x.lineWidth = 1.3; if (l.wait) x.setLineDash([3, 7]); curve(l); x.setLineDash([]);
     const a = at(l.a), b = at(l.b), m = l.m, pos = t => [(1 - t) ** 2 * a.x + 2 * t * (1 - t) * m.x + t * t * b.x, (1 - t) ** 2 * a.y + 2 * t * (1 - t) * m.y + t * t * b.y];
-    for (const t0 of l.wait ? [.9] : calmNow() ? [.35, .7] : l.once ? [Math.min(1, (now - l.once) / 800)] : [0, .33, .66].map(d => (now / 1900 + d) % 1)) for (let i = 12; i >= 0; i--) { const t = t0 - i * .018; if (t < 0) continue; const [px, py] = pos(t), g = (i ? 17 - i : 26) * big; x.globalAlpha = i ? .85 - i * .06 : 1; x.drawImage(lamp(i ? l.color : '#ffffff'), px - g, py - g, g * 2, g * 2); if (!i) { x.fillStyle = '#fff'; x.beginPath(); x.arc(px, py, 5 * big, 0, 7); x.fill(); } }
+    for (const t0 of l.wait ? [.9] : calmNow() ? [.35, .7] : l.once ? [Math.min(1, (now - l.once) / 800)] : [0, .33, .66].map(d => (now / 1900 + d) % 1)) for (let i = 12; i >= 0; i--) { const t = t0 - i * .018; if (t < 0) continue; const [px, py] = pos(t), g = (i ? 12 - i * .7 : 20) * big; x.globalAlpha = i ? .85 - i * .06 : 1; x.drawImage(lamp(i ? l.color : '#ffffff'), px - g, py - g, g * 2, g * 2); if (!i) { x.fillStyle = '#fff'; x.beginPath(); x.arc(px, py, 3.4 * big, 0, 7); x.fill(); } }
   }
   const say = ways.find(l => l.say)?.say || ''; if ($('bst').textContent !== say) $('bst').textContent = say; $('bst').hidden = !say;
   // The name of each part, outside the brain with a line to it, when that part faces you.
   const taken = [], font = getComputedStyle(document.body).fontFamily; B.tags = [];
-  if (w > 430 && (!B.words.length || sel)) for (const q of PARTS) {
+  if (w > 430 && !B.agent && (!B.words.length || sel)) for (const q of PARTS) {
     if (!q.job && q !== sel) continue;
     const both = [1, -1].map(side => { const m = mid3(q.id, side, q.job ? 1.06 : 1); return to(m.x, m.y, m.z); }), e = both[0].z > both[1].z ? both[0] : both[1]; if (q.job && e.z < -.06 * B.K && q !== sel) continue;
     const cx = w / 2 + C.x, cy = h / 2 + C.y, dx = e.x - cx, dy = e.y - cy, d = Math.hypot(dx / 1.02, dy / .8) || 1, R = B.K * z * 1.06, lx0 = cx + dx / d * R, ly0 = cy + dy / d * R * .84, a = owner(q);
@@ -267,9 +323,9 @@ function paintBrain(now) {
   // Names of the dots, the important ones first. One that would cover another is left out until you zoom in or point at it.
   const few = B.nodes.length < 22, near = z * B.K > h * .8;
   for (const n of B.nodes) if (n.type === 'account') { const q = at(n), r = n.r * big, half = Math.min(60, n.title.length * 4); taken.push([q.x - r, q.y - r, q.x + r, q.y + r], [q.x - half, q.y + r, q.x + half, q.y + r + 20]); }
-  const rank = n => n === B.over ? 0 : on?.has(n) ? 1 : n.type === 'topic' ? 2 : n.type === 'folder' ? 3 : 4;
-  for (const n of B.nodes.filter(n => n.type !== 'account' && (on ? on.has(n) : (n.type !== 'chat' || few || near) && at(n).z > -.15 * B.K)).sort((a, b) => rank(a) - rank(b) || (b.of?.length || 0) - (a.of?.length || 0) || (a.id < b.id ? -1 : 1))) {
-    const main = n.type !== 'chat', q = at(n), r = n.r * size * q.k, top = n === B.over, text = !top && n.title.length > 30 ? n.title.slice(0, 28).trimEnd() + '…' : n.title;
+  const rank = n => n === B.over || n.core ? 0 : on?.has(n) ? 1 : n.type === 'topic' ? 2 : n.type === 'folder' ? 3 : 4;
+  for (const n of B.nodes.filter(n => n.type !== 'account' && (on ? on.has(n) : (n.type !== 'chat' || few || near) && (n.type !== 'rule' || n.sect === B.sect) && (B.agent || at(n).z > -.15 * B.K))).sort((a, b) => rank(a) - rank(b) || (b.of?.length || 0) - (a.of?.length || 0) || (a.id < b.id ? -1 : 1))) {
+    const main = n.type !== 'chat' && n.type !== 'rule', q = at(n), r = n.r * size * q.k, top = n === B.over, most = n.type === 'rule' ? 40 : 30, text = !top && n.title.length > most ? n.title.slice(0, most - 2).trimEnd() + '…' : n.title;
     if (q.x < -60 || q.x > w + 60 || q.y < -20 || q.y > h + 20) continue;
     x.font = `${main || top ? 650 : 500} ${main ? 13 : 12.5}px ${font}`; const wide = x.measureText(text).width, bx = Math.max(6, Math.min(w - wide - 6, q.x - wide / 2)), by = q.y + r + 5, box = [bx - 3, by - 1, bx + wide + 3, by + 17];
     if (!top && taken.some(t => t[0] < box[2] && t[2] > box[0] && t[1] < box[3] && t[3] > box[1])) continue;
@@ -288,11 +344,11 @@ function beatBrain(now) {
   const moving = !calmNow() && !s.away, settling = B.heat > .02;
   if (!settling && !B.grab && moving && now - lastPaint < 30) return wake();
   const dt = Math.min(60, now - lastPaint);
-  if (settling) { step(B.nodes, B.lines, B.heat, within); B.heat *= .965; }
+  if (settling && !B.agent) { step(B.nodes, B.lines, B.heat, within); B.heat *= .965; }
   if (B.sent && now - B.sent.t > 1400) B.sent = null;
   if (B.aim) { let d = (B.aim.yaw - B.yaw) % (2 * Math.PI); if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; const k = moving ? 1 - Math.exp(-dt / 220) : 1; B.yaw += d * k; B.pitch += (B.aim.pitch - B.pitch) * k; if (Math.abs(d) < .01) B.aim = null; }
-  else if (moving && !B.grab && !B.over && !B.part && !B.topic && now > B.rest) B.yaw += dt * .00013;
-  if (B.fit) frameAll(1);
+  else if (moving && !B.grab && !B.over && !B.part && !B.topic && !B.agent && now > B.rest) B.yaw += dt * .00013;
+  if (B.fit) frameAll(moving && now < B.fly ? 1 - Math.exp(-dt / 190) : 1);
   lastPaint = now; paintBrain(now);
   if (moving || settling || B.aim) wake();
 }
@@ -305,8 +361,8 @@ function under(e) {
 function setupBrain() {
   const c = $('bcv'), box = $('brn');
   $('dva').onclick = () => desk.look({ brain: false }); $('dvb').onclick = () => desk.look({ brain: true });
-  $('bsf').onclick = () => { B.side = 'folders'; organs(); }; $('bsp').onclick = () => { B.side = 'parts'; organs(); };
-  $('bzi').onclick = () => zoom(1.3); $('bzo').onclick = () => zoom(1 / 1.3); $('bzf').onclick = () => { B.fit = true; B.aim = { yaw: -1, pitch: .16 }; frameAll(1); wake(); };
+  $('bsf').onclick = () => { B.side = 'folders'; organs(); }; $('bsp').onclick = () => { B.side = 'parts'; organs(); }; $('bsg').onclick = () => { B.side = 'agents'; organs(); };
+  $('bzi').onclick = () => zoom(1.3); $('bzo').onclick = () => zoom(1 / 1.3); $('bzf').onclick = () => { B.fit = true; if (B.agent) front(PARTS.find(p => p.id === agentNow().part)); else B.aim = { yaw: -1, pitch: .16 }; frameAll(1); wake(); };
   c.onpointerdown = e => { if (e.button === 1) return; c.setPointerCapture(e.pointerId); B.aim = null; B.grab = { x: e.clientX, y: e.clientY, yaw: B.yaw, pitch: B.pitch, bx: B.x, by: B.y, on: under(e), move: e.button === 2 || e.shiftKey, far: false }; };
   c.oncontextmenu = e => e.preventDefault();
   c.onpointermove = e => {
@@ -320,6 +376,7 @@ function setupBrain() {
   const drop = () => { const g = B.grab; B.grab = null; box.classList.remove('drag'); B.rest = performance.now() + 2500; wake(); return g; };
   c.onpointerup = e => {
     const g = drop(); if (!g || g.far || g.move) return; const { n, part } = g.on;
+    if (B.agent) { if (n?.sect && n.type === 'folder') section(n.sect); else if (n?.url) n.a ? desk.open(n.a.id, n.url) : desk.source(n.url); return; }
     if (part) select(part); else if (!n) { if (B.topic) pick(chosen); } else if (n.type === 'chat') desk.open(n.a.id, n.url); else if (n.of) { B.topic = B.topic === n.id ? '' : n.id; choose(chosen); } else if (n.a.id !== chosen || B.topic) pick(n.a.id);
   };
   c.onpointercancel = drop; c.onpointerleave = () => { if (!B.grab) { B.over = null; box.classList.remove('hot'); wake(); } };

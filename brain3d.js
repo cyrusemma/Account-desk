@@ -59,14 +59,15 @@ void main() { int i = int(part + .5); c = beam(tint[i]); h = hot[i]; b = bend; h
 void main() {
   float face = abs(normalize(n).z), near = gl_FrontFacing || dots > 0.0 ? 1.0 : .45, rim = pow(1.0 - face, 2.6);
   float fold = smoothstep(.50, .60, b) * (1.0 - smoothstep(.62, .82, b)), sweep = exp(-pow((high - 1.1 + mod(time * .22, 2.6)) * 9.0, 2.0)), scan = .82 + .18 * sin(gl_FragCoord.y * 1.9);
-  float g = dots > 0.0 ? .20 * near * (n.z > 0.0 ? 1.0 : .35) + sweep * .5 : (.030 + rim * .46 + fold * .15 + sweep * .10) * near;
+  if (dots > 0.0 && length(gl_PointCoord - .5) > .5) discard;
+  float g = dots > 0.0 ? .62 * near * (n.z > 0.0 ? 1.0 : .3) + sweep * .5 : (.010 + rim * .17 + fold * .035 + sweep * .05) * near;
   float lit = h * h * 1.5; vec3 col = mix(c, vec3(1.0), rim * .25) * g * scan * (.08 + lit) + c * max(h - 1.0, 0.0) * .7 * near * (dots > 0.0 ? 0.0 : 1.0) * (1.0 - face * .5);
   gl_FragColor = vec4(col, max(col.r, max(col.g, col.b)) * .5);
 }`];
 // Light runs along each channel: slow and faint when a part rests, bright when its account is writing.
 const ROAD = [`attribute vec3 pos; attribute vec3 way; ${SPIN}
 varying vec3 c; varying float t, h; void main() { int i = int(way.z + .5); c = beam(tint[i]); h = hot[i]; t = way.x * 1.6 - time * .32 + way.y; vec3 p = spin(pos); gl_Position = place(p); h *= .62 + .42 * p.z; }`,
-`precision mediump float; varying vec3 c; varying float t, h; void main() { float p = pow(fract(t), 14.0), l = h * h; vec3 col = c * (.15 + .1 * l) * min(l * 3.0, 1.0) + mix(c, vec3(1.0), .55) * p * (.25 + l) * min(l * 3.0, 1.0); gl_FragColor = vec4(col, max(col.r, max(col.g, col.b)) * .6); }`];
+`precision mediump float; varying vec3 c; varying float t, h; void main() { float p = pow(fract(t), 14.0), l = h * h; vec3 col = c * (.10 + .1 * l) * min(l * 3.0, 1.0) + mix(c, vec3(1.0), .55) * p * (.25 + l) * min(l * 3.0, 1.0); gl_FragColor = vec4(col, max(col.r, max(col.g, col.b)) * .6); }`];
 // The channels, laid the way the big bundles of fibres run: from the switchboard out to the surface, across the bridge to the other half, and from part to part on one side.
 function channels(M) {
   let seed = 11; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, by = {}, out = []; for (let i = 0; i < M.n; i++) if (M.part[i] < 7) (by[M.part[i] + (M.pos[i * 3] > 0 ? 'l' : 'r')] ||= []).push(i);
@@ -78,7 +79,16 @@ function channels(M) {
     if (p !== 6) for (let k = 0; k < 9; k++) { const q = (p + 1 + Math.floor(rnd() * 5)) % 6, a = at(p + s, .9), d = at(q + s, .9); lay(a, a.map(v => v * .62), d.map(v => v * .62), d, p); }
   }
   for (const p of [0, 0, 1, 2, 2, 5]) for (let k = 0; k < 7; k++) { const a = at(p + 'l', .9), d = at(p + 'r', .9), top = mid('link', 1)[1] + .05, z = Math.max(-.4, Math.min(.4, (a[2] + d[2]) * .36)); lay(a, [.12, top, z], [-.12, top, z], d, p); }
-  return new Float32Array(out);
+  return out;
+}
+// The net on the surface: small nodes, each joined to the nearest ones by a hair-thin line.
+function net(M) {
+  let seed = 5; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, all = [], took = new Map(), cell = .062, key = (x, y, z) => x + ',' + y + ',' + z, spot = i => [0, 1, 2].map(k => M.pos[i * 3 + k]), out = [], nodes = [];
+  for (let i = 0; i < M.n; i++) if (M.part[i] < 7 || M.part[i] === 12) all.push(i); for (let i = all.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [all[i], all[j]] = [all[j], all[i]]; }
+  const around = p => { const c = p.map(v => Math.floor(v / cell)), l = []; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (let d = -1; d < 2; d++) l.push(...(took.get(key(c[0] + a, c[1] + b, c[2] + d)) || [])); return l; }, gap = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+  for (const i of all) { const p = spot(i); if (around(p).some(n => gap(n.p, p) < cell)) continue; const n = { i, p }, k = key(...p.map(v => Math.floor(v / cell))); took.set(k, [...took.get(k) || [], n]); nodes.push(n); }
+  for (const n of nodes) { const close = nodes.filter(m => m !== n && m.p[0] * n.p[0] > 0 && gap(m.p, n.p) < cell * 2.2).sort((a, b) => gap(a.p, n.p) - gap(b.p, n.p)).slice(0, 4); for (const m of close) { if (m.to?.has(n)) continue; (n.to ||= new Set()).add(m); const off = rnd(), part = M.part[n.i]; out.push(...n.p, 0, off, part, ...m.p, .3, off, part); } }
+  return { lines: out, nodes: new Uint16Array(nodes.map(n => n.i)) };
 }
 // Draws the brain. tint: 13 colours as [r, g, b] from 0 to 1. hot: 13 numbers, 0 is faded and 1 is lit. time: seconds, 0 when nothing may move. Returns false when the computer cannot do 3D.
 Shape.draw = (c, tint, hot, time = 0) => {
@@ -89,8 +99,8 @@ Shape.draw = (c, tint, hot, time = 0) => {
     if (!g) { Shape.none = true; return false; } if (g.isContextLost()) return true;
     const make = (src, names) => { const q = g.createProgram(); src.forEach((t, i) => { const s = g.createShader(i ? g.FRAGMENT_SHADER : g.VERTEX_SHADER); g.shaderSource(s, t); g.compileShader(s); if (!g.getShaderParameter(s, g.COMPILE_STATUS)) console.error(g.getShaderInfoLog(s)); g.attachShader(q, s); }); names.forEach((a, i) => g.bindAttribLocation(q, i, a)); g.linkProgram(q); return g.getProgramParameter(q, g.LINK_STATUS) ? { q, at: Object.fromEntries(['turn', 'view', 'look', 'tint', 'hot', 'time', 'dots'].map(k => [k, g.getUniformLocation(q, k)])) } : null; };
     const skin = make(SKIN, ['pos', 'nor', 'part', 'bend']), road = make(ROAD, ['pos', 'way']); if (!skin || !road) { Shape.none = true; return false; }
-    const put = (d, kind = g.ARRAY_BUFFER) => { const b = g.createBuffer(); g.bindBuffer(kind, b); g.bufferData(kind, d, g.STATIC_DRAW); return b; }, fibres = channels(M);
-    Shape.kit = { skin, road, count: fibres.length / 6, fibres: put(fibres), skins: [[put(M.pos), 3, g.FLOAT, false], [put(M.nor), 3, g.FLOAT, false], [put(M.part), 1, g.UNSIGNED_BYTE, false], [put(M.bend), 1, g.UNSIGNED_BYTE, true]], order: put(M.order, g.ELEMENT_ARRAY_BUFFER) };
+    const put = (d, kind = g.ARRAY_BUFFER) => { const b = g.createBuffer(); g.bindBuffer(kind, b); g.bufferData(kind, d, g.STATIC_DRAW); return b; }, web = net(M), fibres = new Float32Array([...channels(M), ...web.lines]);
+    Shape.kit = { skin, road, count: fibres.length / 6, fibres: put(fibres), skins: [[put(M.pos), 3, g.FLOAT, false], [put(M.nor), 3, g.FLOAT, false], [put(M.part), 1, g.UNSIGNED_BYTE, false], [put(M.bend), 1, g.UNSIGNED_BYTE, true]], order: put(M.order, g.ELEMENT_ARRAY_BUFFER), dots: put(web.nodes, g.ELEMENT_ARRAY_BUFFER), many: web.nodes.length };
     for (let i = 0; i < 2; i++) g.enableVertexAttribArray(i);
     Shape.gl = g; g.disable(g.DEPTH_TEST); g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE);
     cv.addEventListener('webglcontextlost', e => { e.preventDefault(); Shape.gl = null; }, { once: true });
@@ -101,7 +111,7 @@ Shape.draw = (c, tint, hot, time = 0) => {
   use(K.road, 0); g.disableVertexAttribArray(2); g.disableVertexAttribArray(3); g.bindBuffer(g.ARRAY_BUFFER, K.fibres); g.vertexAttribPointer(0, 3, g.FLOAT, false, 24, 0); g.vertexAttribPointer(1, 3, g.FLOAT, false, 24, 12); g.drawArrays(g.LINES, 0, K.count);
   use(K.skin, 0); K.skins.forEach(([b, size, type, one], i) => { g.bindBuffer(g.ARRAY_BUFFER, b); g.enableVertexAttribArray(i); g.vertexAttribPointer(i, size, type, one, 0, 0); });
   g.bindBuffer(g.ELEMENT_ARRAY_BUFFER, K.order); g.drawElements(g.TRIANGLES, M.order.length, g.UNSIGNED_SHORT, 0);
-  g.uniform1f(K.skin.at.dots, 1.25 * p); g.drawArrays(g.POINTS, 0, M.n);
+  g.bindBuffer(g.ELEMENT_ARRAY_BUFFER, K.dots); g.uniform1f(K.skin.at.dots, 2.6 * p * Math.max(1, Math.min(1.6, c.z * c.K / c.h * 2))); g.drawElements(g.POINTS, K.many, g.UNSIGNED_SHORT, 0);
   return true;
 };
 // Which part is under this point of the screen.

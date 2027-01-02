@@ -67,10 +67,10 @@ function dashboard() {
   $('dash').hidden = !s.dash; $('main').hidden = s.dash || s.set || s.talking; $('set').hidden = !s.set; $('lk').setAttribute('aria-pressed', s.set); $('dbtn').setAttribute('aria-pressed', s.dash);
   const opening = s.dash && !dashWas; dashWas = s.dash;
   if (!s.dash) { if (dashKey) { speechSynthesis.cancel(); suggest(''); $('dq').value = ''; } dashKey = ''; brain(); return; }
-  if (opening) { chosen = s.active; B.topic = ''; }
+  if (opening) { chosen = s.active; B.topic = ''; openAgent(''); }
   $('deck').classList.toggle('brain', s.look.brain); $('dva').setAttribute('aria-pressed', !s.look.brain); $('dvb').setAttribute('aria-pressed', s.look.brain);
   const a = s.accounts.find(a => a.id === chosen) || s.accounts[0];
-  const key = JSON.stringify([s.accounts.map(a => [a.id, a.label, a.color, a.badge, a.icon, a.email, a.note, a.last, a.brief]), s.live, s.open.map(o => o.id), a?.id, B.topic, s.look.brain, s.calm, s.look.motion, s.jobs, s.talk && [s.talk.phase, s.talk.log.length], Math.floor(Date.now() / 60000)]);
+  const key = JSON.stringify([s.accounts.map(a => [a.id, a.label, a.color, a.badge, a.icon, a.email, a.note, a.last, a.brief]), s.live, s.open.map(o => o.id), a?.id, B.topic, s.look.brain, s.calm, s.look.motion, s.jobs, s.agents, B.agent, B.sect, s.talk && [s.talk.phase, s.talk.log.length], Math.floor(Date.now() / 60000)]);
   if (key === dashKey) return wake();
   dashKey = key; clock();
   const held = document.activeElement?.dataset?.node;

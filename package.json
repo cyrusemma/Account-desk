@@ -40,6 +40,7 @@
       "mic.js",
       "speak.js",
       "brain.js",
+      "agents.js",
       "brain3d.js",
       "brain-mesh.js",
       "dash.css",
