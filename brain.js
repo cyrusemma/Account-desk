@@ -1,4 +1,5 @@
-// The brain: each account is a part of it in its own colour. Inside sit the account's folders, and in those its chats.
+// The brain view: a 3D brain that floats, with your accounts inside it. The shape and its parts are in brain3d.js.
+// Each part does a job, and each job belongs to one of your accounts, whose colour the part takes. Inside sit the account's folders and chats.
 // Chats about the same thing meet at a topic, so a line can cross from one part of the brain to another.
 // Only titles are used. Nothing is opened, read or sent to draw it.
 // setupBrain() runs once. brain() runs after every change, and grows the picture from where it already is.
@@ -36,28 +37,27 @@ function topics(notes, most = 28, each = 3) {
   return out;
 }
 
-// One small step of the layout: everything pushes apart, lines pull together, and each dot leans towards its home.
+// One small step of the layout, in three directions: everything pushes apart, lines pull together, and each dot leans towards its home.
 // "heat" falls as it settles. "wall" says whether a dot may be where it is.
 function step(nodes, lines, heat, wall = () => true) {
   for (let i = 0; i < nodes.length; i++) {
     const a = nodes[i];
-    a.vx += (a.home.x - a.x) * a.lean * heat; a.vy += (a.home.y - a.y) * a.lean * heat;
+    a.vx += (a.home.x - a.x) * a.lean * heat; a.vy += (a.home.y - a.y) * a.lean * heat; a.vz += (a.home.z - a.z) * a.lean * heat;
     for (let j = i + 1; j < nodes.length; j++) {
-      const b = nodes[j]; let dx = a.x - b.x, dy = a.y - b.y, d = dx * dx + dy * dy;
+      const b = nodes[j]; let dx = a.x - b.x, dy = a.y - b.y, dz = a.z - b.z, d = dx * dx + dy * dy + dz * dz;
       if (d > 40000) continue;
-      if (d < 1) { dx = (i % 7) - 3 || 1; dy = (j % 5) - 2 || 1; d = 4; }
+      if (d < 1) { dx = (i % 7) - 3 || 1; dy = (j % 5) - 2 || 1; dz = (i + j) % 3 - 1; d = 4; }
       const near = a.r + b.r + 9, f = heat * a.w * b.w / d + (d < near * near ? .08 : 0);
-      a.vx += dx * f / a.w; a.vy += dy * f / a.w; b.vx -= dx * f / b.w; b.vy -= dy * f / b.w;
+      a.vx += dx * f / a.w; a.vy += dy * f / a.w; a.vz += dz * f / a.w; b.vx -= dx * f / b.w; b.vy -= dy * f / b.w; b.vz -= dz * f / b.w;
     }
   }
   for (const l of lines) {
-    const dx = l.b.x - l.a.x, dy = l.b.y - l.a.y, d = Math.hypot(dx, dy) || 1, f = (d - l.long) / d * l.pull * heat, k = l.b.w / (l.a.w + l.b.w);
-    l.a.vx += dx * f * k; l.a.vy += dy * f * k; l.b.vx -= dx * f * (1 - k); l.b.vy -= dy * f * (1 - k);
+    const dx = l.b.x - l.a.x, dy = l.b.y - l.a.y, dz = l.b.z - l.a.z, d = Math.hypot(dx, dy, dz) || 1, f = (d - l.long) / d * l.pull * heat, k = l.b.w / (l.a.w + l.b.w), q = k - 1;
+    l.a.vx += dx * f * k; l.a.vy += dy * f * k; l.a.vz += dz * f * k; l.b.vx += dx * f * q; l.b.vy += dy * f * q; l.b.vz += dz * f * q;
   }
   for (const n of nodes) {
-    if (n.held) { n.vx = n.vy = 0; continue; }
-    n.vx *= .62; n.vy *= .62; const v = Math.hypot(n.vx, n.vy), c = v > 40 ? 40 / v : 1; n.x += n.vx * c; n.y += n.vy * c;
-    if (!wall(n.x, n.y, n)) { n.x += (n.home.x - n.x) * .07; n.y += (n.home.y - n.y) * .07; }
+    n.vx *= .62; n.vy *= .62; n.vz *= .62; const v = Math.hypot(n.vx, n.vy, n.vz), c = v > 40 ? 40 / v : 1; n.x += n.vx * c; n.y += n.vy * c; n.z += n.vz * c;
+    if (!wall(n.x, n.y, n.z, n)) { n.x += (n.home.x - n.x) * .07; n.y += (n.home.y - n.y) * .07; n.z += (n.home.z - n.z) * .07; }
   }
 }
 
@@ -73,225 +73,254 @@ function folders(items, code) {
   return [...out.values()];
 }
 
-// The shape of a brain seen from the side: the big part, the small one at the back, the stem, and the folds between them.
-const SHAPE = ['M-285 40C-318-30-290-112-225-150C-190-196-120-216-60-205C0-230 80-222 130-190C200-176 256-126 272-65C302-20 295 46 255 78C225 104 170 106 130 97C95 112 60 146 0 156C-60 168-125 160-150 125C-168 102-165 86-176 78C-215 90-266 82-285 40Z',
-  'M124 116C165 122 226 116 262 94C288 120 272 172 226 187C176 202 124 184 112 152C107 136 112 124 124 116Z', 'M38 157C60 176 73 206 76 250C88 259 108 259 120 250C115 220 108 192 101 160C98 146 100 134 104 124C84 136 62 152 38 157Z'];
-const FOLDS = ['M-176 78C-120 74-70 42-10 28C40 16 80 2 118-22', 'M22-214C2-176 44-146 24-108C8-78 30-50 14-14', 'M-62-204C-84-168-40-140-66-100C-84-70-58-46-72-16', 'M112-196C92-160 134-132 116-94C104-66 128-48 120-24', 'M-226-150C-196-124-216-92-186-70C-160-50-176-18-150 0', 'M-284-14C-250-20-226 0-206 24', 'M200-152C182-120 214-98 196-62C184-36 206-14 196 14', 'M272-62C244-50 246-24 226-8', 'M118-22C150 4 140 36 176 52C200 62 226 52 246 74', 'M-128 124C-84 104-44 112-4 90C34 70 62 74 96 50', 'M-20 150C10 128 50 122 78 96', 'M-150-186C-134-160-150-140-132-116', 'M116 140C160 150 222 142 272 122', 'M118 160C166 170 224 164 264 146', 'M146 182C180 184 222 178 242 170'];
-let M = null; // the web of small cells that fills the shape
-function cells() {
-  if (M) return M;
-  const x = document.createElement('canvas').getContext('2d'), paths = SHAPE.map(d => new Path2D(d)), folds = FOLDS.map(d => new Path2D(d)), pts = [], links = [];
-  let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-  for (let row = 0, y = -226; y < 256; y += 10.5, row++) for (let q = -300 + (row % 2) * 6; q < 300; q += 12) {
-    const px = q + (rnd() - .5) * 8, py = y + (rnd() - .5) * 8, part = paths.findIndex(p => x.isPointInPath(p, px, py));
-    if (part < 0) continue;
-    x.lineWidth = 7; if (folds.some(f => x.isPointInStroke(f, px, py))) continue;
-    pts.push({ x: px, y: py, part, size: .6 + rnd() * 1.1 });
-  }
-  // A line never crosses a fold, which is what makes the folds show.
-  pts.forEach((a, i) => { for (let j = i + 1; j < pts.length && pts[j].y - a.y < 22; j++) { const b = pts[j]; if (a.part !== b.part || Math.hypot(a.x - b.x, a.y - b.y) > 17.5 || rnd() < .12) continue; x.lineWidth = 3; if ([.3, .5, .7].some(t => folds.some(f => x.isPointInStroke(f, a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t)))) continue; links.push([i, j]); } });
-  // A coarse map of the inside, a little smaller than the shape, to keep the dots in.
-  const map = new Set(); x.lineWidth = 30;
-  for (let i = -38; i < 38; i++) for (let j = -29; j < 22; j++) if (x.isPointInPath(paths[0], i * 8 + 4, j * 8 + 4) && !x.isPointInStroke(paths[0], i * 8 + 4, j * 8 + 4)) map.add(i * 1000 + j);
-  return M = { pts, links, paths, folds, inside: (px, py) => map.has(Math.floor(px / 8) * 1000 + Math.floor(py / 8)) };
-}
-// Shares the brain out evenly: one part for each account, always in the same places.
-function parts(n) {
-  const p = cells().pts.filter(p => !p.part && M.inside(p.x, p.y)); let at = Array.from({ length: n }, (_, i) => { const t = Math.PI + i * 2 * Math.PI / n; return { x: n > 1 ? Math.cos(t) * 170 : -10, y: n > 1 ? Math.sin(t) * 90 - 35 : -45 }; });
-  const near = q => at.reduce((best, a, i) => { const d = (a.x - q.x) ** 2 + (a.y - q.y) ** 2; return d < best[1] ? [i, d] : best; }, [0, 1e9])[0];
-  for (let k = 0; k < 14; k++) { const sum = at.map(() => [0, 0, 0]); for (const q of p) { const t = sum[near(q)]; t[0] += q.x; t[1] += q.y; t[2]++; } at = at.map((a, i) => sum[i][2] ? { x: sum[i][0] / sum[i][2], y: sum[i][1] / sum[i][2] } : a); }
-  for (const q of M.pts) q.of = n ? near(q) : -1;
-  return at;
-}
-
-const B = { nodes: [], lines: [], key: '', heat: 0, x: 0, y: 0, z: 1, fit: true, over: null, topic: '', words: [], sparks: [], flares: [], S: 1, homes: [], shut: new Map(), frame: 0, grab: null };
-const PAPER = '#eaf1f8', calmNow = () => !document.body.classList.contains('motion');
+const B = { nodes: [], lines: [], key: '', heat: 0, yaw: -1, pitch: .16, x: 0, y: 0, z: 1, fit: true, over: null, part: null, topic: '', words: [], bound: null, S: 1, K: 250, homes: [], jobs: {}, tags: [], shut: new Map(), frame: 0, grab: null, rest: 0, sent: null, side: 'folders' };
+const PAPER = '#eaf1f8', OWN = { link: '#dfe8f2', route: '#ffdf8a', keep: '#9ff0d0', guard: '#ff7b7b', pulse: '#aebccb' }, calmNow = () => !document.body.classList.contains('motion');
 const showing = () => s?.dash && s.look.brain;
-const dot = (id, make) => Object.assign(B.nodes.find(n => n.id === id) || { vx: 0, vy: 0, ...make() }, { id });
+const dot = (id, make) => Object.assign(B.nodes.find(n => n.id === id) || { vx: 0, vy: 0, vz: 0, ...make() }, { id });
+const partOf = id => id[0] === 'p' && PARTS.find(p => 'p' + p.id === id), owner = p => s.accounts.find(a => a.id === B.jobs[p.id]);
+const mid3 = (id, side = 1, deep = 1) => { const m = Shape.mid[id + side] || [0, 0, 0]; return { x: m[0] * B.K * deep, y: m[1] * B.K * deep, z: m[2] * B.K * deep }; };
+// Each account lives in the part whose job it does, the first on the left side, the next on the right, and so on.
+function homes() {
+  const took = new Set();
+  return s.accounts.map((a, i) => {
+    const mine = JOBS.filter(p => B.jobs[p.id] === a.id), all = [...mine, ...JOBS.slice(i % 7), ...JOBS];
+    for (const side of [i % 2 ? -1 : 1, i % 2 ? 1 : -1]) for (const p of all) if (!took.has(p.id + side)) { took.add(p.id + side); return mid3(p.id, side, .74); }
+    return mid3(JOBS[i % 7].id, 1, .4);
+  });
+}
+// Inside the brain, and for everything but a topic, inside its own account's part of it.
+const within = (x, y, z, n) => { const k = B.K; if ((x / (.6 * k)) ** 2 + ((y - .1 * k) / (.52 * k)) ** 2 + (z / (.82 * k)) ** 2 > 1) return false; if (!n?.a) return true; const own = Math.hypot(n.home.x - x, n.home.y - y, n.home.z - z); return B.homes.every(h => Math.hypot(h.x - x, h.y - y, h.z - z) >= own - 6); };
 
 function brain() {
-  if (!showing()) { cancelAnimationFrame(B.frame); B.frame = 0; B.key = ''; B.fit = true; B.over = null; return; }
+  if (!showing()) { cancelAnimationFrame(B.frame); B.frame = 0; B.key = ''; B.fit = true; B.over = B.part = B.sent = B.bound = null; return; }
+  if (!Shape.at) { Shape.load().then(brain); return; }
   const chats = [];
   const tree = s.accounts.map(a => { const urls = new Set(), items = []; for (const i of [...a.brief.items, a.last]) if (i && !urls.has(i.url)) { urls.add(i.url); items.push({ kind: 'chat', ...i }); } return { a, folders: folders(items, s.services[a.service].code) }; });
   for (const t of tree) for (const f of t.folders) for (const i of f.items) chats.push({ ...i, a: t.a, who: t.a.id, folder: f });
-  const about = topics(chats), key = JSON.stringify([s.accounts.map(a => a.id), chats.map(c => [c.who, c.folder.key, c.url, c.title]), about]), grown = key !== B.key, first = !B.key;
+  B.jobs = crew(s.accounts, s.jobs);
+  const about = topics(chats), key = JSON.stringify([s.accounts.map(a => a.id), B.jobs, chats.map(c => [c.who, c.folder.key, c.url, c.title]), about]), grown = key !== B.key, first = !B.key;
   B.key = key;
-  if (grown || B.homes.length !== s.accounts.length) { B.S = Math.sqrt(Math.max(1, chats.length / 48)); B.homes = parts(s.accounts.length).map(p => ({ x: p.x * B.S, y: p.y * B.S })); }
+  if (grown) { B.S = Math.cbrt(Math.max(1, chats.length / 40)); B.K = 250 * B.S; B.homes = homes(); }
   const nodes = [], lines = [], hubs = {}, dots = [];
-  s.accounts.forEach((a, i) => { const n = dot('a' + a.id, () => ({ x: 70, y: 90 })); nodes.push(hubs[a.id] = Object.assign(n, { type: 'account', a, title: a.label, color: a.color, r: 23, w: 30, home: B.homes[i], lean: .12 })); });
+  s.accounts.forEach((a, i) => { const n = dot('a' + a.id, () => ({ ...B.homes[i] })); nodes.push(hubs[a.id] = Object.assign(n, { type: 'account', a, title: a.label, color: a.color, r: 23, w: 30, home: B.homes[i], lean: .3 })); });
   for (const { a, folders } of tree) for (const [i, f] of folders.entries()) {
-    const h = hubs[a.id], color = shade(a.color, i), n = dot('f' + a.id + f.key, () => ({ x: h.x + Math.cos(i * 2.1) * 20, y: h.y + Math.sin(i * 2.1) * 20 })), of = [];
-    nodes.push(Object.assign(n, { type: 'folder', a, title: f.name, of, color, r: 9, w: 34, home: h.home, lean: .03 })); lines.push({ a: h, b: n, long: 56, pull: .2, color, wide: 2 }); f.node = n;
-    f.items.forEach((c, k) => { const d = dot('c' + a.id + c.url, () => ({ x: n.x + Math.cos(k * 2.4) * 16, y: n.y + Math.sin(k * 2.4) * 16 })); nodes.push(Object.assign(d, { type: 'chat', a, url: c.url, kind: c.kind, title: c.title, color, r: 4.6, w: 20, home: h.home, lean: .011 })); lines.push({ a: n, b: d, long: 44, pull: .11, color }); of.push(d); dots.push(d); });
+    const h = hubs[a.id], color = shade(a.color, i), n = dot('f' + a.id + f.key, () => ({ x: h.x + Math.cos(i * 2.1) * 20, y: h.y + Math.sin(i * 2.1) * 20, z: h.z + (i % 3 - 1) * 20 })), of = [];
+    nodes.push(Object.assign(n, { type: 'folder', a, title: f.name, of, color, r: 9, w: 34, home: h.home, lean: .03 })); lines.push({ a: h, b: n, long: 62, pull: .2, color, wide: 2 }); f.node = n;
+    f.items.forEach((c, k) => { const d = dot('c' + a.id + c.url, () => ({ x: n.x + Math.cos(k * 2.4) * 16, y: n.y + Math.sin(k * 2.4) * 16, z: n.z + (k % 5 - 2) * 9 })); nodes.push(Object.assign(d, { type: 'chat', a, url: c.url, kind: c.kind, title: c.title, color, r: 4.6, w: 20, home: h.home, lean: .012 })); lines.push({ a: n, b: d, long: 46, pull: .11, color }); of.push(d); dots.push(d); });
   }
   for (const t of about) {
-    const of = t.of.map(i => dots[i]), mid = { x: of.reduce((v, d) => v + d.home.x, 0) / of.length, y: of.reduce((v, d) => v + d.home.y, 0) / of.length }, n = dot('t' + t.name.toLowerCase(), () => ({ ...mid }));
+    const of = t.of.map(i => dots[i]), mid = { x: 0, y: 0, z: 0 }; for (const d of of) for (const k of 'xyz') mid[k] += d.home[k] / of.length;
+    const n = dot('t' + t.name.toLowerCase(), () => ({ ...mid }));
     nodes.push(Object.assign(n, { type: 'topic', title: t.name, of, color: PAPER, r: 4.5 + Math.min(5, of.length * .6), w: 24, home: mid, lean: .012 })); for (const d of of) lines.push({ a: n, b: d, long: 60, pull: .02, color: d.color, topic: true });
   }
   Object.assign(B, { nodes, lines });
-  if (B.topic && !nodes.some(n => n.id === B.topic)) B.topic = '';
+  if (B.topic && !partOf(B.topic) && !nodes.some(n => n.id === B.topic)) B.topic = '';
   $('bno').hidden = chats.length > 0;
-  $('bcv').setAttribute('aria-label', `A brain with ${s.accounts.length} parts, one for each account. It holds ${chats.length} chats, joined by ${about.length} topics. The same chats are in the folders beside it.`);
+  $('bcv').setAttribute('aria-label', `A 3D brain. Each of its parts has a job, done by one of your ${s.accounts.length} accounts. It holds ${chats.length} chats, joined by ${about.length} topics. The same parts and chats are in the lists beside it.`);
+  const held = document.activeElement?.closest?.('.bacc')?.dataset.id;
   $('bac').replaceChildren(...s.accounts.map(a => {
     const b = el('button', 'bacc ' + state(a)), k = badge(a), st = state(a);
     b.style.setProperty('--a', a.color); b.dataset.id = a.id; b.setAttribute('aria-pressed', !B.topic && a.id === chosen); b.setAttribute('aria-label', a.label + (st === 'busy' ? ', writing an answer' : st === 'done' ? ', answer ready' : ''));
     b.append(k, el('b', '', a.label)); b.onclick = () => a.id === chosen && !B.topic ? desk.go(a.id) : pick(a.id); return b;
   }));
+  if (held) $('bac').querySelector(`[data-id="${held}"]`)?.focus();
   if (grown) shelves(tree);
-  if (grown) { B.heat = first ? 1 : Math.max(B.heat, .5); if (calmNow()) { for (let h = 1; h > .02; h *= .975) step(nodes, lines, h, within); B.heat = 0; if (B.fit) frameAll(1); } else if (first) { frameAll(1); for (let i = 0; i < 6; i++) step(nodes, lines, 1, within); } }
+  organs();
+  if (grown) { B.heat = first ? 1 : Math.max(B.heat, .5); if (calmNow()) { for (let h = 1; h > .02; h *= .95) step(nodes, lines, h, within); B.heat = 0; } else if (first) for (let i = 0; i < 6; i++) step(nodes, lines, 1, within); if (B.fit) frameAll(1); }
   wake();
 }
 // The folders of one account are neighbours in colour, so you can tell them apart and still see whose they are.
 const shade = (c, i) => i % 5 ? `oklch(from ${c} l c calc(h + ${[0, 34, -34, 62, -62][i % 5]}))` : c;
-// Inside the brain, and for everything but a topic, inside its own account's part of it.
-const within = (x, y, n) => { if (!cells().inside(x / B.S, y / B.S)) return false; if (!n?.a) return true; const own = Math.hypot(n.home.x - x, n.home.y - y); return B.homes.every(h => Math.hypot(h.x - x, h.y - y) >= own - 6); };
+const point = (e, on, off) => { e.onpointerenter = e.onfocus = () => { on(); wake(); }; e.onpointerleave = e.onblur = () => { off(); wake(); }; return e; };
 // The same brain as folders you can open and close. Pointing at a row lights its dot.
 function shelves(tree) {
-  const light = (e, n) => { e.onpointerenter = e.onfocus = () => { B.over = n; wake(); }; e.onpointerleave = e.onblur = () => { if (B.over === n) { B.over = null; wake(); } }; return e; };
-  const fold = (id, n, open, face, inner) => { const d = el('details'), m = light(el('summary'), n); m.style.setProperty('--a', n.color); m.append(...face); d.open = B.shut.has(id) ? !B.shut.get(id) : open; d.ontoggle = () => B.shut.set(id, !d.open); d.append(m, ...inner); return d; };
-  $('btr').lastElementChild.replaceChildren(...tree.map(({ a, folders }) => fold('a' + a.id, B.nodes.find(n => n.id === 'a' + a.id), true, [badge(a), el('b', '', a.label)], folders.length ? folders.map(f => fold(f.node.id, f.node, a.id === chosen, [el('i', 'dir'), el('span', '', f.name), el('small', '', f.items.length)], f.node.of.map(d => { const b = light(el('button', '', d.title), d); b.style.setProperty('--a', d.color); b.title = d.title; b.onclick = () => desk.open(a.id, d.url); return b; }))) : [el('p', 'none', 'Nothing here yet. Open it once.')])));
+  const lit = (e, n) => point(e, () => { B.over = n; }, () => { if (B.over === n) B.over = null; });
+  const fold = (id, n, open, face, inner) => { const d = el('details'), m = lit(el('summary'), n); m.style.setProperty('--a', n.color); m.append(...face); d.open = B.shut.has(id) ? !B.shut.get(id) : open; d.ontoggle = () => B.shut.set(id, !d.open); d.append(m, ...inner); return d; };
+  $('btf').replaceChildren(...tree.map(({ a, folders }) => fold('a' + a.id, B.nodes.find(n => n.id === 'a' + a.id), true, [badge(a), el('b', '', a.label)], folders.length ? folders.map(f => fold(f.node.id, f.node, a.id === chosen, [el('i', 'dir'), el('span', '', f.name), el('small', '', f.items.length)], f.node.of.map(d => { const b = lit(el('button', '', d.title), d); b.style.setProperty('--a', d.color); b.title = d.title; b.onclick = () => desk.open(a.id, d.url); return b; }))) : [el('p', 'none', 'Nothing here yet. Open it once.')])));
+}
+// The parts of the brain as a list. Pointing at one lights it up.
+function organs() {
+  for (const k of ['folders', 'parts']) $(k === 'parts' ? 'bsp' : 'bsf').setAttribute('aria-pressed', B.side === k);
+  $('btf').hidden = B.side !== 'folders'; $('btp').hidden = B.side !== 'parts'; if (B.side !== 'parts') return;
+  const held = document.activeElement?.dataset?.part, tint = paints();
+  $('btp').replaceChildren(...PARTS.map(p => { const a = owner(p), b = point(el('button'), () => { B.part = p; }, () => { if (B.part === p) B.part = null; }); b.dataset.part = p.id; b.style.setProperty('--a', tint[p.n]); b.setAttribute('aria-pressed', B.topic === 'p' + p.id); b.append(el('i'), el('b', '', p.job || p.does), el('span', '', p.name + (a ? ', ' + a.label : ''))); b.onclick = () => select(p); return b; }));
+  if (held) $('btp').querySelector(`[data-part="${held}"]`)?.focus();
 }
 function pick(id) { B.topic = ''; choose(id); }
-// The chosen topic takes the place of the chosen account in the panel on the right.
+function select(p) { B.topic = B.topic === 'p' + p.id ? '' : 'p' + p.id; B.rest = performance.now() + 6000; if (B.topic) front(p); choose(chosen); }
+// Turns the brain the short way round until the part is in front.
+function front(p) { const m = Shape.mid[p.id + 1]; if (p.job) B.aim = { yaw: -Math.atan2(Math.abs(m[0]) + .12, m[2]), pitch: Math.max(-.5, Math.min(.7, m[1] * .8)) }; }
+// The chosen topic, folder or part takes the place of the chosen account in the panel on the right.
 function subject() {
-  const n = B.nodes.find(n => n.id === B.topic);
+  const p = partOf(B.topic), n = B.nodes.find(n => n.id === B.topic), h = el('header'), t = el('div'), body = el('div', 'body'), b = el('button', 'pri', 'Clear');
+  if (p) {
+    const a = owner(p); t.append(el('h2', '', p.job || p.does), el('p', '', p.name)); h.append(t); body.append(el('h3', '', 'In your head'), el('p', 'work', p.head), el('h3', '', 'In Account Desk'), el('p', 'work', p.here));
+    if (p.job && a) {
+      const l = el('label', 'who', 'Who does this'), q = el('select'); q.append(...s.accounts.filter(a => a.service !== 'other').map(a => { const o = el('option', '', a.label); o.value = a.id; return o; })); q.value = a.id; q.onchange = () => desk.job(p.id, q.value); l.append(q); body.append(l);
+      b.textContent = `Ask the ${p.job}`; b.onclick = () => { $('dqt').value = a.id; $('dq').focus(); };
+    } else b.onclick = () => pick(chosen);
+    $('ddl').style.setProperty('--a', a?.color || OWN[p.id]); $('ddl').replaceChildren(h, body, b); return true;
+  }
   if (!n) return false;
-  const h = el('header'), t = el('div'), body = el('div', 'body'), ul = el('ul'), all = new Set(n.of.map(d => d.a.id)).size, b = el('button', 'pri', 'Clear');
+  const ul = el('ul'), all = new Set(n.of.map(d => d.a.id)).size;
   t.append(el('h2', '', n.title), el('p', '', `${n.of.length} ${n.of.length === 1 ? 'chat' : 'chats'} in ${n.type === 'folder' ? n.a.label : `${all} ${all === 1 ? 'account' : 'accounts'}`}`)); h.append(t);
   ul.append(...n.of.map(d => { const li = el('li', 'has'), x = el('button'), k = badge(d.a), w = el('span', 't'); k.style.setProperty('--a', d.a.color); w.append(el('b', '', d.title), el('span', '', d.a.label)); x.append(k, w); x.title = d.title; x.onclick = () => desk.open(d.a.id, d.url); li.append(x); return li; }));
   body.append(ul); b.onclick = () => pick(chosen); $('ddl').replaceChildren(h, body, b); return true;
 }
 // What is lit: the dots that fit the words in the box, or the one under the mouse, or the chosen topic, each with what it touches.
 function lit() {
-  if (B.words.length) return new Set(B.nodes.filter(n => B.words.every(w => (n.title + ' ' + (n.a?.label || '')).toLowerCase().includes(w))));
-  const n = B.over || B.nodes.find(n => n.id === B.topic);
-  if (!n) return null;
+  if (B.words.length) { const hit = B.nodes.filter(n => B.words.every(w => (n.title + ' ' + (n.a?.label || '')).toLowerCase().includes(w))); if (hit.length || !B.bound) return new Set(hit); }
+  const p = B.part || B.bound || partOf(B.topic), a = p && owner(p), n = B.over || (p ? B.nodes.find(n => n.id === 'a' + a?.id) : B.nodes.find(n => n.id === B.topic));
+  if (!n) return p ? new Set() : null;
   const on = new Set([n]); if (n.type === 'account') { for (const m of B.nodes) if (m.a === n.a) on.add(m); return on; }
   for (const l of B.lines) { if (l.a === n) on.add(l.b); if (l.b === n) on.add(l.a); }
   return on;
 }
-function seek(list) { if (list.join() === B.words.join()) return; B.words = list; wake(); }
+// "part" is where the question in the box would go. It lights up when the words are no chat's name.
+function seek(list, part = null) { if (list.join() === B.words.join() && part === B.bound) return; B.words = list; B.bound = part; wake(); }
 
-function frameAll(k) {
-  const c = $('bcv'), w = c.clientWidth, h = c.clientHeight; if (!w || !B.nodes.length) return;
-  const z = Math.max(.2, Math.min(1.8, (w - 24) / (596 * B.S), (h - 16) / (490 * B.S))), y = 14 * B.S;
-  B.z += (z - B.z) * k; B.x -= (B.x + 6) * k; B.y += (y - B.y) * k;
+// Where messages are moving right now. Every road is real: an account that is writing, a message that Talk carries, or a question you just sent.
+function roads() {
+  const hub = id => B.nodes.find(n => n.id === 'a' + id), out = [], t = s.talk, mid = mid3('route', 1, 1); mid.x = 0;
+  const via = { ...mid3('link'), x: 0 };
+  if (t && ['typing', 'typed', 'writing'].includes(t.phase)) {
+    const to = hub(t.chain[t.log.length % t.chain.length]), last = t.log.at(-1), from = last && hub(last.id);
+    if (to) out.push({ a: from || mid, by: from ? via : null, b: to, color: from?.color || PAPER, wait: t.phase === 'typed', say: t.phase === 'typed' ? `A message is waiting in ${to.title}. Press Enter there to send it.` : from ? `${from.title}’s answer is going to ${to.title}.` : `Your question is going to ${to.title}.` });
+  }
+  for (const a of s.accounts) if (state(a) === 'busy') { const h = hub(a.id), c = a.last && B.nodes.find(n => n.id === 'c' + a.id + a.last.url); if (!h) continue; if (!out.some(r => r.b === h)) out.push({ a: mid, b: h, color: a.color, say: `${a.label} is writing.` }); if (c) out.push({ a: h, b: c, color: a.color }); }
+  if (B.sent) { const h = hub(B.sent.id); if (h) out.push({ a: mid, b: h, color: PAPER, once: B.sent.t, say: `${B.sent.part ? 'The ' + B.sent.part.job + ': y' : 'Y'}our question is going to ${h.title}.` }); }
+  return out;
 }
-const toWorld = (x, y) => { const c = $('bcv'); return [(x - c.clientWidth / 2) / B.z + B.x, (y - c.clientHeight / 2) / B.z + B.y]; };
-function zoom(by, x = $('bcv').clientWidth / 2, y = $('bcv').clientHeight / 2) { const [wx, wy] = toWorld(x, y); B.z = Math.max(.2, Math.min(4, B.z * by)); const [nx, ny] = toWorld(x, y); B.x += wx - nx; B.y += wy - ny; B.fit = false; wake(); }
+
+const cam = () => { const c = $('bcv'), t = performance.now(); return { yaw: B.yaw, pitch: B.pitch, x: B.x, y: B.y, z: B.z, K: B.K, up: calmNow() ? 0 : Math.sin(t / 1500) * .022 * B.K, w: c.clientWidth, h: c.clientHeight }; };
+function frameAll(k) {
+  const c = $('bcv'), w = c.clientWidth, h = c.clientHeight; if (!w) return;
+  const z = Math.max(.1, Math.min(w / 2.25, h / 1.92)) / B.K; B.z += (z - B.z) * k; B.x -= B.x * k; B.y -= (B.y + h * .025) * k;
+}
+function zoom(by, x = $('bcv').clientWidth / 2, y = $('bcv').clientHeight / 2) { const c = $('bcv'), z = Math.max(.25 * c.clientHeight / B.K / 2, Math.min(3.5 * c.clientHeight / B.K / 2, B.z * by)), k = z / B.z; B.x = (B.x - (x - c.clientWidth / 2)) * k + x - c.clientWidth / 2; B.y = (B.y - (y - c.clientHeight / 2)) * k + y - c.clientHeight / 2; B.z = z; B.fit = false; B.rest = performance.now() + 2500; wake(); }
 
 // A soft light behind each dot, painted once for each colour.
-const lamps = new Map();
+const lamps = new Map(), shades = new Map();
 function lamp(color) {
   if (lamps.has(color)) return lamps.get(color);
   const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = c.height = 64;
   const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, color); g.addColorStop(1, '#0000'); x.globalAlpha = .55; x.fillStyle = g; x.fillRect(0, 0, 64, 64); lamps.set(color, c); return c;
 }
-// The brain itself: a glow in each part's colour, the web of cells, and the edge. It is kept as a picture and only redrawn when the view changes.
-let shell = null, shellKey = '';
-function drawShell(w, h, p) {
-  const hot = s.accounts.map(a => state(a) === 'busy' ? 2 : a.id === chosen ? 1 : 0), key = [w, h, p, B.x.toFixed(1), B.y.toFixed(1), B.z.toFixed(3), B.S, hot, s.accounts.map(a => a.color)].join('|');
-  if (key === shellKey) return shell;
-  shellKey = key; shell ||= document.createElement('canvas'); shell.width = Math.round(w * p); shell.height = Math.round(h * p);
-  const m = cells(), x = shell.getContext('2d'), k = B.z * B.S, colors = s.accounts.map(a => a.color);
-  x.setTransform(p * k, 0, 0, p * k, p * (w / 2 - B.x * B.z), p * (h / 2 - B.y * B.z));
-  const all = new Path2D(); m.paths.forEach(q => all.addPath(q));
-  x.save(); x.shadowColor = '#0008'; x.shadowBlur = 30 * p; x.fillStyle = '#0c131c'; x.fill(all); x.restore();
-  x.save(); x.clip(all);
-  B.homes.forEach((q, i) => { const g = x.createRadialGradient(q.x / B.S, q.y / B.S, 0, q.x / B.S, q.y / B.S, 420 / Math.sqrt(B.homes.length + 1)); g.addColorStop(0, colors[i]); g.addColorStop(1, '#0000'); x.globalAlpha = [.36, .48, .7][hot[i]]; x.fillStyle = g; x.fillRect(-330, -250, 660, 530); });
-  x.restore();
-  const webs = colors.map(() => new Path2D()), spots = colors.map(() => new Path2D());
-  for (const [i, j] of m.links) { const a = m.pts[i], b = m.pts[j]; if (!webs[a.of]) continue; webs[a.of].moveTo(a.x, a.y); webs[a.of].lineTo(b.x, b.y); }
-  for (const q of m.pts) if (spots[q.of]) { spots[q.of].moveTo(q.x + q.size, q.y); spots[q.of].arc(q.x, q.y, q.size, 0, 7); }
-  colors.forEach((c, i) => { x.strokeStyle = x.fillStyle = c; x.lineWidth = .7; x.globalAlpha = [.38, .5, .7][hot[i]]; x.stroke(webs[i]); x.globalAlpha = [.65, .85, 1][hot[i]]; x.fill(spots[i]); });
-  x.lineJoin = x.lineCap = 'round'; x.strokeStyle = '#070b11'; x.lineWidth = 5; x.globalAlpha = .75; x.save(); x.clip(all); for (const f of m.folds) x.stroke(f); x.restore();
-  const rim = x.createLinearGradient(-290, -120, 290, 160); if (colors.length) B.homes.map((q, i) => [Math.max(0, Math.min(1, (q.x / B.S + 290) / 580)), colors[i]]).forEach(([t, c]) => rim.addColorStop(t, c)); else rim.addColorStop(0, PAPER);
-  x.strokeStyle = rim; for (const [wide, a] of [[9, .1], [4.5, .22], [1.6, .95]]) { x.lineWidth = wide; x.globalAlpha = a; x.stroke(all); }
-  return shell;
+const pale = c => `color-mix(in srgb, ${c} 62%, #fff)`;
+// Any colour as numbers from 0 to 1, for the graphics card.
+function rgb(color) {
+  if (shades.has(color)) return shades.get(color);
+  const c = document.createElement('canvas'); c.width = c.height = 1; const x = c.getContext('2d'); x.fillStyle = color; x.fillRect(0, 0, 1, 1); const v = [...x.getImageData(0, 0, 1, 1).data].slice(0, 3).map(q => q / 255); shades.set(color, v); return v;
 }
+// Two jobs of one account get neighbouring colours, so you can see where one part ends.
+function paints() { const seen = {}; const out = Array(13).fill('#8b97a5'); for (const p of PARTS) { const a = owner(p); out[p.n] = a ? shade(a.color, seen[a.id] = (seen[a.id] ?? -1) + 1) : OWN[p.id] || '#8b97a5'; } return out; }
 function paintBrain(now) {
-  const c = $('bcv'), w = c.clientWidth, h = c.clientHeight, p = devicePixelRatio; if (!w || !h) return;
+  const c = $('bcv'), w = c.clientWidth, h = c.clientHeight, p = devicePixelRatio; if (!w || !h || !Shape.at) return;
   if (c.width !== Math.round(w * p) || c.height !== Math.round(h * p)) { c.width = Math.round(w * p); c.height = Math.round(h * p); }
-  const x = c.getContext('2d'), on = lit(), z = B.z, X = n => (n.x - B.x) * z + w / 2, Y = n => (n.y - B.y) * z + h / 2, size = Math.max(.62, Math.min(1.7, z)), big = Math.max(.75, size);
-  x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, c.width, c.height); x.globalAlpha = on ? .5 : 1; x.drawImage(drawShell(w, h, p), 0, 0); x.setTransform(p, 0, 0, p, 0, 0); x.lineCap = 'round';
-  // Cells that fire: a small light that comes and goes.
-  for (const f of B.flares) { const q = M.pts[f.i], t = (now - f.t) / 1100, g = (4 + 7 * Math.sin(Math.PI * t)) * z * B.S, px = (q.x * B.S - B.x) * z + w / 2, py = (q.y * B.S - B.y) * z + h / 2; if (!s.accounts[q.of]) continue; x.globalAlpha = Math.sin(Math.PI * t) * (on ? .3 : .9); x.drawImage(lamp(s.accounts[q.of].color), px - g, py - g, g * 2, g * 2); }
-  for (const l of B.lines) {
-    const lights = on && on.has(l.a) && on.has(l.b);
-    x.globalAlpha = on ? lights ? .95 : .07 : l.topic ? .5 : .62; x.lineWidth = (l.wide || 1) * (lights ? 1.8 : 1.1); x.strokeStyle = l.color; x.beginPath(); x.moveTo(X(l.a), Y(l.a)); x.lineTo(X(l.b), Y(l.b)); x.stroke();
+  const x = c.getContext('2d'), on = lit(), z = B.z, C = cam(), to = Shape.turn(C), tint = paints(), sel = B.part || (B.words.length ? B.bound && !B.nodes.some(n => on?.has(n) && n.type !== 'account' && B.words.every(w => (n.title + ' ' + (n.a?.label || '')).toLowerCase().includes(w))) ? B.bound : null : partOf(B.topic)), ways = roads(), busy = new Set(s.accounts.filter(a => state(a) === 'busy').map(a => a.id));
+  const P = new Map(B.nodes.map(n => [n, to(n.x, n.y, n.z)])), at = n => P.get(n) || to(n.x, n.y, n.z), size = Math.max(.62, Math.min(1.5, z * 1.15)), big = Math.max(.72, size), far = q => Math.max(.3, Math.min(1, .68 + q.z / B.K * .5));
+  const hot = Array.from({ length: 13 }, (_, i) => { const q = PARTS.find(q => q.n === i), a = q && owner(q); return !sel && i >= 8 && i < 12 ? .22 : sel ? q === sel ? 1.25 : .16 : on && !B.words.length && B.over?.a ? a?.id === B.over.a.id ? 1.05 : .4 : on ? .45 : a && busy.has(a.id) ? .95 + (calmNow() ? .1 : .2 * Math.sin(now / 420)) : .78; });
+  x.setTransform(p, 0, 0, p, 0, 0); x.clearRect(0, 0, w, h); x.lineCap = 'round';
+  // The light on the floor, smaller and brighter when the brain sinks towards it. This is what makes it look afloat.
+  { const f = to(0, -B.K * .98 - C.up, 0), lift = C.up / (.022 * B.K) || 0, rx = B.K * z * (.62 - lift * .03), ry = rx * (.10 + Math.max(0, Math.sin(B.pitch)) * .7); x.save(); x.translate(f.x, f.y); x.scale(1, ry / rx); x.globalAlpha = .55 - lift * .12; x.drawImage(lamp(B.nodes.find(n => n.a?.id === chosen)?.color || PAPER), -rx, -rx, rx * 2, rx * 2); x.globalAlpha = .28; x.strokeStyle = PAPER; x.lineWidth = 1.5; for (const k of [.72, .5]) { x.beginPath(); x.arc(0, 0, rx * k, 0, 7); x.stroke(); } x.restore(); }
+  if (!Shape.draw(C, tint.map(rgb), hot)) { // No 3D on this computer: the same shape as a cloud of dots.
+    const M = Shape.at; for (let i = 0; i < M.n; i += 9) { const q = to(M.pos[i * 3] * B.K, M.pos[i * 3 + 1] * B.K, M.pos[i * 3 + 2] * B.K); x.globalAlpha = Math.max(.06, .4 + q.z / B.K * .45) * Math.min(1, hot[M.part[i]]); x.fillStyle = tint[M.part[i]]; x.fillRect(q.x, q.y, 1.8, 1.8); }
   }
-  // Sparks run along the lines, more of them from an account that is writing.
-  for (const k of B.sparks) { const t = (now - k.t) / 900, a = k.back ? k.l.b : k.l.a, b = k.back ? k.l.a : k.l.b, px = X(a) + (X(b) - X(a)) * t, py = Y(a) + (Y(b) - Y(a)) * t; x.globalAlpha = Math.sin(Math.PI * t) * (on ? .3 : .95); x.drawImage(lamp(PAPER), px - 8, py - 8, 16, 16); }
-  for (const n of B.nodes) {
-    const px = X(n), py = Y(n), r = n.r * (n.type === 'account' ? big : size), dim = on && !on.has(n); x.globalAlpha = dim ? .16 : 1;
+  // Lines bend towards the middle of the brain, like its own fibres do.
+  const bend = (a, b, by) => { const m = by || { x: (a.x + b.x) * .36, y: (a.y + b.y) * .36, z: (a.z + b.z) * .36 }; return to(m.x, m.y, m.z); };
+  const curve = l => { const a = at(l.a), b = at(l.b); x.beginPath(); x.moveTo(a.x, a.y); if (l.topic || l.road) { const m = l.m = bend(l.a, l.b, l.by); if (l.road && l.say) { const d = Math.hypot(b.x - a.x, b.y - a.y) || 1, bow = Math.max(110 * big, d * .5), s = b.x < a.x ? 1 : -1; m.x = (a.x + b.x) / 2 + (b.y - a.y) / d * bow * -s; m.y = (a.y + b.y) / 2 - Math.abs(b.x - a.x) / d * bow; } x.quadraticCurveTo(m.x, m.y, b.x, b.y); } else x.lineTo(b.x, b.y); x.stroke(); return Math.min(far(a), far(b)); };
+  for (const l of B.lines) { const lights = on && on.has(l.a) && on.has(l.b); x.globalAlpha = (on ? lights ? 1 : .07 : l.topic ? .6 : .95) * Math.min(far(at(l.a)), far(at(l.b))); x.lineWidth = (l.wide || 1) * (lights ? 1.9 : 1.3); x.strokeStyle = l.topic ? PAPER : pale(l.color); curve(l); }
+  for (const n of [...B.nodes].sort((a, b) => at(a).z - at(b).z)) {
+    const q = at(n), r = n.r * q.k * (n.type === 'account' ? big : size), dim = on && !on.has(n); x.globalAlpha = (dim ? .14 : 1) * far(q);
     if (n.type === 'account') {
-      const g = r * (n.a.id === chosen && !B.topic ? 3.6 : 2.7); x.drawImage(lamp(n.color), px - g, py - g, g * 2, g * 2);
-      if (state(n.a) === 'busy') { const t = calmNow() ? .4 : now / 1500 % 1; x.globalAlpha *= 1 - t; x.strokeStyle = n.color; x.lineWidth = 3; x.beginPath(); x.arc(px, py, r * (1.1 + t * 1.1), 0, 7); x.stroke(); }
+      const g = r * (n.a.id === chosen && !B.topic ? 3.4 : 2.6); x.drawImage(lamp(n.color), q.x - g, q.y - g, g * 2, g * 2);
+      if (busy.has(n.a.id)) { const t = calmNow() ? .4 : now / 1500 % 1; x.globalAlpha *= 1 - t; x.strokeStyle = n.color; x.lineWidth = 3; x.beginPath(); x.arc(q.x, q.y, r * (1.1 + t * 1.1), 0, 7); x.stroke(); }
       continue;
     }
-    if (n.type === 'folder') { const g = r * 2.4; x.drawImage(lamp(n.color), px - g, py - g, g * 2, g * 2); x.fillStyle = n.color; x.strokeStyle = '#0a0f16'; x.lineWidth = 1.5; x.beginPath(); x.roundRect(px - r, py - r * .85, r, r * .7, r * .2); x.fill(); x.beginPath(); x.roundRect(px - r, py - r * .55, r * 2, r * 1.4, r * .25); x.fill(); x.stroke(); continue; }
-    const g = r * (n === B.over ? 4.4 : 3); x.drawImage(lamp(n.color), px - g, py - g, g * 2, g * 2);
-    x.beginPath(); x.arc(px, py, r, 0, 7);
-    if (n.type === 'topic') { x.fillStyle = '#0a0f16'; x.fill(); x.strokeStyle = n.id === B.topic ? '#fff' : PAPER; x.lineWidth = n.id === B.topic ? 3 : 2; x.stroke(); } else { x.fillStyle = n.color; x.fill(); }
+    const g = r * (n.type === 'folder' ? 2.4 : n === B.over ? 4.4 : 3); x.drawImage(lamp(n.color), q.x - g, q.y - g, g * 2, g * 2);
+    if (n.type === 'folder') { x.fillStyle = n.color; x.strokeStyle = '#0a0f16'; x.lineWidth = 1.5; x.beginPath(); x.roundRect(q.x - r, q.y - r * .85, r, r * .7, r * .2); x.fill(); x.beginPath(); x.roundRect(q.x - r, q.y - r * .55, r * 2, r * 1.4, r * .25); x.fill(); x.stroke(); continue; }
+    x.beginPath(); x.arc(q.x, q.y, r, 0, 7);
+    if (n.type === 'topic') { x.fillStyle = '#0a0f16'; x.fill(); x.strokeStyle = n.id === B.topic ? '#fff' : PAPER; x.lineWidth = n.id === B.topic ? 3 : 2; x.stroke(); } else { x.fillStyle = n.color; x.fill(); x.strokeStyle = '#0a0f16a0'; x.lineWidth = 1; x.stroke(); }
   }
-  // Names, the important ones first. One that would cover another is left out until you zoom in or point at it.
-  const taken = [], font = getComputedStyle(document.body).fontFamily, few = B.nodes.length < 34;
-  for (const n of B.nodes) if (n.type === 'account') { const px = X(n), py = Y(n), r = n.r * big, half = Math.min(60, n.title.length * 4); taken.push([px - r, py - r, px + r, py + r], [px - half, py + r, px + half, py + r + 20]); }
+  // Messages on their way: bright comets along a lit road. A still picture shows the road with a dot near its end.
+  for (const l of ways) {
+    l.road = true; x.globalAlpha = .85; x.strokeStyle = l.color; x.lineWidth = 9 * big; x.globalAlpha = .28; curve(l); x.globalAlpha = 1; x.strokeStyle = pale(l.color); x.lineWidth = 3; if (l.wait) x.setLineDash([3, 7]); curve(l); x.setLineDash([]);
+    const a = at(l.a), b = at(l.b), m = l.m, pos = t => [(1 - t) ** 2 * a.x + 2 * t * (1 - t) * m.x + t * t * b.x, (1 - t) ** 2 * a.y + 2 * t * (1 - t) * m.y + t * t * b.y];
+    for (const t0 of l.wait ? [.9] : calmNow() ? [.35, .7] : l.once ? [Math.min(1, (now - l.once) / 800)] : [0, .33, .66].map(d => (now / 1900 + d) % 1)) for (let i = 12; i >= 0; i--) { const t = t0 - i * .018; if (t < 0) continue; const [px, py] = pos(t), g = (i ? 17 - i : 26) * big; x.globalAlpha = i ? .85 - i * .06 : 1; x.drawImage(lamp(i ? l.color : '#ffffff'), px - g, py - g, g * 2, g * 2); if (!i) { x.fillStyle = '#fff'; x.beginPath(); x.arc(px, py, 5 * big, 0, 7); x.fill(); } }
+  }
+  const say = ways.find(l => l.say)?.say || ''; if ($('bst').textContent !== say) $('bst').textContent = say; $('bst').hidden = !say;
+  // The name of each part, outside the brain with a line to it, when that part faces you.
+  const taken = [], font = getComputedStyle(document.body).fontFamily; B.tags = [];
+  if (w > 430 && (!B.words.length || sel)) for (const q of PARTS) {
+    if (!q.job && q !== sel) continue;
+    const both = [1, -1].map(side => { const m = mid3(q.id, side, q.job ? 1.06 : 1); return to(m.x, m.y, m.z); }), e = both[0].z > both[1].z ? both[0] : both[1]; if (q.job && e.z < -.06 * B.K && q !== sel) continue;
+    const cx = w / 2 + C.x, cy = h / 2 + C.y, dx = e.x - cx, dy = e.y - cy, d = Math.hypot(dx / 1.02, dy / .8) || 1, R = B.K * z * 1.06, lx0 = cx + dx / d * R, ly0 = cy + dy / d * R * .84, a = owner(q);
+    x.font = `650 13px ${font}`; const one = q.job || q.does, two = a ? a.label : q.name, short = two.length > 18 ? two.slice(0, 17) + '…' : two, wide = Math.max(x.measureText(one).width, (x.font = `500 12px ${font}`, x.measureText(short).width)) + 20;
+    let bx = Math.max(4, Math.min(w - wide - 4, lx0 - (dx < 0 ? wide : 0))), by = Math.max(4, Math.min(h - 46, ly0 - 19)), box; for (let i = 0; i < 9; i++) { box = [bx - 2, by - 2, bx + wide + 2, by + 40]; const hit = taken.find(t => t[0] < box[2] && t[2] > box[0] && t[1] < box[3] && t[3] > box[1]); if (!hit) break; by = i < 5 ? hit[3] + 3 : hit[1] - 43; }
+    if (by < 0 || by > h - 40) continue;
+    taken.push(box); B.tags.push({ p: q, box }); x.globalAlpha = sel && sel !== q ? .3 : 1; x.strokeStyle = tint[q.n]; x.lineWidth = 1.5; x.beginPath(); x.moveTo(bx + (dx < 0 ? wide : 0), by + 19); x.lineTo(e.x, e.y); x.stroke(); x.fillStyle = tint[q.n]; x.beginPath(); x.arc(e.x, e.y, 3, 0, 7); x.fill();
+    x.fillStyle = '#0a0f16d9'; x.beginPath(); x.roundRect(bx, by, wide, 38, 8); x.fill(); x.stroke(); x.fillStyle = PAPER; x.textBaseline = 'top'; x.font = `650 13px ${font}`; x.fillText(one, bx + 10, by + 5); x.font = `500 12px ${font}`; x.globalAlpha *= .85; x.fillText(short, bx + 10, by + 20);
+  }
+  // Names of the dots, the important ones first. One that would cover another is left out until you zoom in or point at it.
+  const few = B.nodes.length < 22, near = z * B.K > h * .8;
+  for (const n of B.nodes) if (n.type === 'account') { const q = at(n), r = n.r * big, half = Math.min(60, n.title.length * 4); taken.push([q.x - r, q.y - r, q.x + r, q.y + r], [q.x - half, q.y + r, q.x + half, q.y + r + 20]); }
   const rank = n => n === B.over ? 0 : on?.has(n) ? 1 : n.type === 'topic' ? 2 : n.type === 'folder' ? 3 : 4;
-  for (const n of B.nodes.filter(n => n.type !== 'account' && (on ? on.has(n) : n.type !== 'chat' || few || z > 1.6)).sort((a, b) => rank(a) - rank(b) || (b.of?.length || 0) - (a.of?.length || 0))) {
-    const topic = n.type !== 'chat', px = X(n), py = Y(n), r = n.r * size, top = n === B.over, text = !top && n.title.length > 30 ? n.title.slice(0, 28).trimEnd() + '…' : n.title;
-    if (px < -60 || px > w + 60 || py < -20 || py > h + 20) continue;
-    x.font = `${topic || top ? 650 : 500} ${topic ? 13.500 : 12.500}px ${font}`; const wide = x.measureText(text).width, bx = Math.max(6, Math.min(w - wide - 6, px - wide / 2)), by = py + r + 5, box = [bx - 3, by - 1, bx + wide + 3, by + 17];
+  for (const n of B.nodes.filter(n => n.type !== 'account' && (on ? on.has(n) : (n.type !== 'chat' || few || near) && at(n).z > -.15 * B.K)).sort((a, b) => rank(a) - rank(b) || (b.of?.length || 0) - (a.of?.length || 0) || (a.id < b.id ? -1 : 1))) {
+    const main = n.type !== 'chat', q = at(n), r = n.r * size * q.k, top = n === B.over, text = !top && n.title.length > 30 ? n.title.slice(0, 28).trimEnd() + '…' : n.title;
+    if (q.x < -60 || q.x > w + 60 || q.y < -20 || q.y > h + 20) continue;
+    x.font = `${main || top ? 650 : 500} ${main ? 13 : 12.5}px ${font}`; const wide = x.measureText(text).width, bx = Math.max(6, Math.min(w - wide - 6, q.x - wide / 2)), by = q.y + r + 5, box = [bx - 3, by - 1, bx + wide + 3, by + 17];
     if (!top && taken.some(t => t[0] < box[2] && t[2] > box[0] && t[1] < box[3] && t[3] > box[1])) continue;
-    taken.push(box); x.globalAlpha = top ? .94 : .55; x.fillStyle = '#0a0f16'; x.beginPath(); x.roundRect(bx - 5, by - 1, wide + 10, 19, 6); x.fill(); x.globalAlpha = 1; x.fillStyle = PAPER; x.textBaseline = 'top'; x.fillText(text, bx, by + 2);
+    taken.push(box); x.globalAlpha = top ? .94 : .6; x.fillStyle = '#0a0f16'; x.beginPath(); x.roundRect(bx - 5, by - 1, wide + 10, 19, 6); x.fill(); x.globalAlpha = 1; x.fillStyle = PAPER; x.textBaseline = 'top'; x.fillText(text, bx, by + 2);
   }
   x.globalAlpha = 1;
-  for (const b of $('bac').children) { const n = B.nodes.find(n => n.id === 'a' + b.dataset.id); if (n) { b.style.transform = `translate(${X(n)}px, ${Y(n)}px)`; b.style.setProperty('--s', big); b.style.opacity = on && !on.has(n) ? .28 : 1; } }
+  for (const b of $('bac').children) { const n = B.nodes.find(n => n.id === 'a' + b.dataset.id); if (n) { const q = at(n); b.style.transform = `translate(${q.x}px, ${q.y}px)`; b.style.zIndex = Math.round(q.z / B.K * 50) + 60; b.style.setProperty('--s', big * q.k); b.style.opacity = on && !on.has(n) ? .28 : far(q); } }
 }
 
-// The clock. It runs only while the brain is on screen, and slows to 30 pictures a second once everything has settled.
-let lastPaint = 0, lastSpark = 0;
+// The clock. It runs only while the brain is on screen, at no more than 30 pictures a second once everything has settled.
+let lastPaint = 0;
 function wake() { if (!B.frame && showing()) B.frame = requestAnimationFrame(beatBrain); }
 function beatBrain(now) {
   B.frame = 0;
   if (!showing()) return;
-  const moving = !calmNow() && !s.away, settling = B.heat > .02 || B.grab?.node;
-  if (settling) { step(B.nodes, B.lines, B.grab?.node ? Math.max(B.heat, .35) : B.heat, within); B.heat *= .975; }
+  const moving = !calmNow() && !s.away, settling = B.heat > .02;
+  if (!settling && !B.grab && moving && now - lastPaint < 30) return wake();
+  const dt = Math.min(60, now - lastPaint);
+  if (settling) { step(B.nodes, B.lines, B.heat, within); B.heat *= .965; }
+  if (B.sent && now - B.sent.t > 1400) B.sent = null;
+  if (B.aim) { let d = (B.aim.yaw - B.yaw) % (2 * Math.PI); if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; const k = moving ? 1 - Math.exp(-dt / 220) : 1; B.yaw += d * k; B.pitch += (B.aim.pitch - B.pitch) * k; if (Math.abs(d) < .01) B.aim = null; }
+  else if (moving && !B.grab && !B.over && !B.part && !B.topic && now > B.rest) B.yaw += dt * .00013;
   if (B.fit) frameAll(1);
-  if (!settling && moving && now - lastPaint < 30) return wake();
-  if (moving) {
-    B.sparks = B.sparks.filter(k => now - k.t < 900);
-    if (B.lines.length && now - lastSpark > 260) { lastSpark = now; const busy = B.lines.filter(l => l.a.type === 'account' && state(l.a.a) === 'busy'), from = busy.length && Math.random() < .7 ? busy : B.lines; B.sparks.push({ l: from[Math.floor(Math.random() * from.length)], t: now, back: from !== busy && Math.random() < .5 }); }
-      B.flares = B.flares.filter(f => now - f.t < 1100); if (B.flares.length < 22 && Math.random() < .5) B.flares.push({ i: Math.floor(Math.random() * cells().pts.length), t: now });
-  } else B.sparks = B.flares = [];
   lastPaint = now; paintBrain(now);
-  if (moving || B.heat > .02 || B.grab?.node) wake();
+  if (moving || settling || B.aim) wake();
 }
 function under(e) {
-  const r = $('bcv').getBoundingClientRect(), [x, y] = toWorld(e.clientX - r.left, e.clientY - r.top); let best = null, near = 1e9;
-  for (const n of B.nodes) { const d = Math.hypot(n.x - x, n.y - y) - n.r; if (d < 8 / B.z && d < near) { near = d; best = n; } }
-  return best;
+  const r = $('bcv').getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, to = Shape.turn(cam()); let best = null, near = 1e9;
+  const tag = B.tags.find(t => x > t.box[0] && x < t.box[2] && y > t.box[1] && y < t.box[3]); if (tag) return { part: tag.p };
+  for (const n of B.nodes) { const q = to(n.x, n.y, n.z), d = Math.hypot(q.x - x, q.y - y) - n.r * q.k * Math.min(1.5, B.z * 1.15); if (d < 7 && d - q.z / B.K * 6 < near) { near = d - q.z / B.K * 6; best = n; } }
+  return best ? { n: best } : { part: Shape.pick(cam(), x, y) };
 }
 function setupBrain() {
   const c = $('bcv'), box = $('brn');
   $('dva').onclick = () => desk.look({ brain: false }); $('dvb').onclick = () => desk.look({ brain: true });
-  $('bzi').onclick = () => zoom(1.3); $('bzo').onclick = () => zoom(1 / 1.3); $('bzf').onclick = () => { B.fit = true; frameAll(1); wake(); };
-  c.onpointerdown = e => { if (e.button) return; c.setPointerCapture(e.pointerId); const n = under(e); B.grab = { x: e.clientX, y: e.clientY, bx: B.x, by: B.y, on: n, node: null, far: false }; };
+  $('bsf').onclick = () => { B.side = 'folders'; organs(); }; $('bsp').onclick = () => { B.side = 'parts'; organs(); };
+  $('bzi').onclick = () => zoom(1.3); $('bzo').onclick = () => zoom(1 / 1.3); $('bzf').onclick = () => { B.fit = true; B.aim = { yaw: -1, pitch: .16 }; frameAll(1); wake(); };
+  c.onpointerdown = e => { if (e.button === 1) return; c.setPointerCapture(e.pointerId); B.aim = null; B.grab = { x: e.clientX, y: e.clientY, yaw: B.yaw, pitch: B.pitch, bx: B.x, by: B.y, on: under(e), move: e.button === 2 || e.shiftKey, far: false }; };
+  c.oncontextmenu = e => e.preventDefault();
   c.onpointermove = e => {
     const g = B.grab;
-    if (!g) { const n = under(e); if (n !== B.over) { B.over = n; box.classList.toggle('hot', !!n); wake(); } return; }
+    if (!g) { const u = under(e), n = u.n || null; if (n !== B.over) { B.over = n; wake(); } box.classList.toggle('hot', !!(n || u.part)); return; }
     if (!g.far && Math.hypot(e.clientX - g.x, e.clientY - g.y) < 5) return;
-    g.far = true; B.fit = false; box.classList.add('drag');
-    if (g.on) { const r = c.getBoundingClientRect(); g.node = g.on; g.on.held = true; [g.on.x, g.on.y] = toWorld(e.clientX - r.left, e.clientY - r.top); } else { B.x = g.bx - (e.clientX - g.x) / B.z; B.y = g.by - (e.clientY - g.y) / B.z; }
+    g.far = true; B.over = null; box.classList.add('drag');
+    if (g.move) { B.fit = false; B.x = g.bx + e.clientX - g.x; B.y = g.by + e.clientY - g.y; } else { B.yaw = g.yaw + (e.clientX - g.x) * .008; B.pitch = Math.max(-1.3, Math.min(1.3, g.pitch + (e.clientY - g.y) * .008)); }
     wake();
   };
-  const drop = () => { const g = B.grab; B.grab = null; box.classList.remove('drag'); if (g?.node) { g.node.held = false; B.heat = Math.max(B.heat, calmNow() ? 0 : .2); } wake(); return g; };
+  const drop = () => { const g = B.grab; B.grab = null; box.classList.remove('drag'); B.rest = performance.now() + 2500; wake(); return g; };
   c.onpointerup = e => {
-    const g = drop(), n = g?.on; if (!g || g.far) return;
-    if (!n) { if (B.topic) pick(chosen); } else if (n.type === 'chat') desk.open(n.a.id, n.url); else if (n.of) { B.topic = B.topic === n.id ? '' : n.id; choose(chosen); } else if (n.a.id !== chosen || B.topic) pick(n.a.id);
+    const g = drop(); if (!g || g.far || g.move) return; const { n, part } = g.on;
+    if (part) select(part); else if (!n) { if (B.topic) pick(chosen); } else if (n.type === 'chat') desk.open(n.a.id, n.url); else if (n.of) { B.topic = B.topic === n.id ? '' : n.id; choose(chosen); } else if (n.a.id !== chosen || B.topic) pick(n.a.id);
   };
-  c.onpointercancel = drop; c.onpointerleave = () => { if (!B.grab && B.over) { B.over = null; box.classList.remove('hot'); wake(); } };
-  c.ondblclick = e => { const n = under(e); if (n?.type === 'account') desk.go(n.a.id); };
+  c.onpointercancel = drop; c.onpointerleave = () => { if (!B.grab) { B.over = null; box.classList.remove('hot'); wake(); } };
+  c.ondblclick = e => { const { n } = under(e); if (n?.type === 'account') desk.go(n.a.id); };
   c.addEventListener('wheel', e => { e.preventDefault(); const r = c.getBoundingClientRect(); zoom(Math.exp(-Math.max(-120, Math.min(120, e.deltaY)) / 420), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
   new ResizeObserver(() => { if (B.fit) frameAll(1); wake(); }).observe(c);
 }

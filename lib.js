@@ -22,6 +22,8 @@ const cleanClips = list => (Array.isArray(list) ? list : []).filter(c => typeof 
   .map(c => ({ id: c.id, text: c.text.slice(0, 200000), at: Number(c.at) || 0, account: String(c.account || '').slice(0, 40), label: String(c.label || '').slice(0, 80), kind: String(c.kind || '').slice(0, 80), color: readable(c.color) || '#d8d2c8', title: String(c.title || '').slice(0, 120), url: isWeb(c.url) ? c.url.slice(0, 500) : '' }));
 const SWITCH = ['ripple', 'dust', 'pixels', 'fade', 'glide', 'none'];
 const cleanLook = l => ({ tint: readable(l?.tint), clear: l?.clear === true, sheer: Number.isFinite(l?.sheer) ? Math.max(0, Math.min(100, Math.round(l.sheer))) : 70, smoke: l?.smoke === true, swoosh: SWITCH.includes(l?.swoosh) ? l.swoosh : 'dust', rest: l?.rest !== false, resume: l?.resume === true, hints: l?.hints !== false, clips: ['ask', 'auto', 'off'].includes(l?.clips) ? l.clips : 'ask', theme: Object.hasOwn(THEMES, l?.theme) ? l.theme : 'bold', motion: l?.motion !== false, buddy: l?.buddy !== false, face: l?.face !== false, tell: l?.tell !== false, brain: l?.brain === true, nap: [0, 30, 120].includes(l?.nap) ? l.nap : 30 });
+// Which account does which job in the brain. A part without a choice gets one by itself.
+const cleanJobs = (jobs, accounts) => Object.fromEntries(['plan', 'build', 'sort', 'write', 'study', 'see', 'check'].filter(k => accounts.some(a => a.id === jobs?.[k] && a.service !== 'other')).map(k => [k, jobs[k]]));
 const parse = u => { try { return new URL(u); } catch { return null; } };
 const isWeb = u => parse(u)?.protocol === 'https:';
 // Everything the app knows about a service lives here. To add another one, add a block.
@@ -174,4 +176,4 @@ function unpackSetup(file, now, newId) {
   }
   return { accounts: grouped([...placed, ...left]), look: cleanLook(file.look), width: cleanWidth(file.width), narrow: !!file.narrow, added, updated: placed.length - added, dropped: blank && placed.length ? now.accounts[0].id : '' };
 }
-module.exports = { packSetup, unpackSetup, WALL, nextLive, cleanClips, tidyTitle, PANEL, readable, hostOf, cleanSite, cleanLast, fanSpots, THEMES, cleanLook, cleanBrief, mergeBrief, NARROW, SNAP, cleanWidth, reorder, grouped, PATTERNS, findWho, label, COLORS, isWeb, SERVICES, belongs, cleanIcon, cleanAccount };
+module.exports = { cleanJobs, packSetup, unpackSetup, WALL, nextLive, cleanClips, tidyTitle, PANEL, readable, hostOf, cleanSite, cleanLast, fanSpots, THEMES, cleanLook, cleanBrief, mergeBrief, NARROW, SNAP, cleanWidth, reorder, grouped, PATTERNS, findWho, label, COLORS, isWeb, SERVICES, belongs, cleanIcon, cleanAccount };

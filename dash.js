@@ -34,7 +34,7 @@ function orbit() {
     l.setAttribute('d', `M${w / 2 + dx / d * from} ${h / 2 + dy / d * from}L${w / 2 + dx / d * to} ${h / 2 + dy / d * to}`);
   });
 }
-function choose(id) { chosen = id; dashKey = ''; dashboard(); if ($('dqt').querySelector(`[value="${id}"]`)) $('dqt').value = id; }
+function choose(id) { const same = id === chosen; chosen = id; dashKey = ''; dashboard(); if (!(same && $('dqt').value === 'auto') && $('dqt').querySelector(`[value="${id}"]`)) $('dqt').value = id; }
 
 function details(a) {
   const h = el('header'), t = el('div'), body = el('div', 'body'), b = el('button', 'pri', 'Open'), l = s.live[a.id], k = badge(a), st = state(a);
@@ -70,7 +70,7 @@ function dashboard() {
   if (opening) { chosen = s.active; B.topic = ''; }
   $('deck').classList.toggle('brain', s.look.brain); $('dva').setAttribute('aria-pressed', !s.look.brain); $('dvb').setAttribute('aria-pressed', s.look.brain);
   const a = s.accounts.find(a => a.id === chosen) || s.accounts[0];
-  const key = JSON.stringify([s.accounts.map(a => [a.id, a.label, a.color, a.badge, a.icon, a.email, a.note, a.last, a.brief]), s.live, s.open.map(o => o.id), a?.id, B.topic, s.look.brain, s.calm, s.look.motion, Math.floor(Date.now() / 60000)]);
+  const key = JSON.stringify([s.accounts.map(a => [a.id, a.label, a.color, a.badge, a.icon, a.email, a.note, a.last, a.brief]), s.live, s.open.map(o => o.id), a?.id, B.topic, s.look.brain, s.calm, s.look.motion, s.jobs, s.talk && [s.talk.phase, s.talk.log.length], Math.floor(Date.now() / 60000)]);
   if (key === dashKey) return wake();
   dashKey = key; clock();
   const held = document.activeElement?.dataset?.node;
@@ -87,35 +87,39 @@ function dashboard() {
   $('dln').replaceChildren(...s.accounts.map(c => { const p = document.createElementNS(SVGNS, 'path'); p.setAttribute('class', state(c) + (c.id === a.id ? ' on' : '')); p.style.setProperty('--a', c.color); return p; }));
   orbit(); feed(); brain(); s.look.brain && subject() || (a ? details(a) : $('ddl').replaceChildren());
   if (held) $('dnd').querySelector(`[data-node="${held}"]`)?.focus();
-  const can = s.accounts.filter(c => c.service !== 'other'), names = JSON.stringify(can.map(c => [c.id, c.label]));
-  if ($('dqt').dataset.names !== names) { const was = $('dqt').value; $('dqt').dataset.names = names; $('dqt').replaceChildren(...can.map(c => { const o = el('option', '', 'Ask ' + c.label); o.value = c.id; return o; })); $('dqt').value = can.some(c => c.id === was) ? was : can[0]?.id || ''; }
-  if (opening) { if (can.some(c => c.id === chosen)) $('dqt').value = chosen; $('dq').focus(); }
+  const can = s.accounts.filter(c => c.service !== 'other'), names = JSON.stringify([s.look.brain, can.map(c => [c.id, c.label])]);
+  if ($('dqt').dataset.names !== names) { const was = $('dqt').value; $('dqt').dataset.names = names; $('dqt').replaceChildren(...[...s.look.brain && can.length > 1 ? [{ id: 'auto', label: 'the brain' }] : [], ...can].map(c => { const o = el('option', '', 'Ask ' + c.label); o.value = c.id; return o; })); $('dqt').value = s.look.brain && can.length > 1 ? 'auto' : can.some(c => c.id === was) ? was : can[0]?.id || ''; }
+  if (opening) { if (s.look.brain && can.length > 1) $('dqt').value = 'auto'; else if (can.some(c => c.id === chosen)) $('dqt').value = chosen; $('dq').focus(); }
   $('dqf').hidden = !can.length;
 }
 
 // While you type: ask the chosen account, or jump to an account or chat with those words in its name.
 function suggest(q) {
-  const words = q.toLowerCase().split(/\s+/).filter(Boolean), fits = t => words.every(w => t.toLowerCase().includes(w)), to = s.accounts.find(a => a.id === $('dqt').value);
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean), fits = t => words.every(w => t.toLowerCase().includes(w)), way = aim(q), to = s.accounts.find(a => a.id === way.id);
   guess = 0; guesses = [];
   if (words.length) {
-    if (to) guesses.push([to, `Ask ${to.label}`, 'New chat', send]);
+    if (to) guesses.push([to, `Ask ${to.label}`, way.part ? `${way.part.job}${way.word ? `, because you said “${way.word}”` : ', because nothing else fits better'}` : 'New chat', send]);
     const seen = new Set();
     for (const a of s.accounts) if (fits(`${a.label} ${a.kind} ${a.email}`)) guesses.push([a, a.label, 'Open account', () => desk.go(a.id)]);
     for (const a of s.accounts) for (const i of [a.last, ...a.brief.items]) if (i && !seen.has(i.url) && fits(i.title)) { seen.add(i.url); guesses.push([a, i.title, a.label, () => desk.open(a.id, i.url)]); }
     guesses = guesses.slice(0, 7);
   }
-  seek(words);
-  $('dqs').hidden = guesses.length < 2; $('dq').setAttribute('aria-expanded', guesses.length > 1);
+  seek(words, words.length > 1 ? way.part : null);
+  const few = way.part ? 1 : 2; $('dqs').hidden = guesses.length < few; $('dq').setAttribute('aria-expanded', guesses.length >= few);
   $('dqs').replaceChildren(...guesses.map(([a, title, sub, f], i) => {
     const li = el('li'), k = badge(a), t = el('span', 't'); li.id = 'dg' + i; li.setAttribute('role', 'option');
     k.style.setProperty('--a', a.color); t.append(el('b', '', title), el('span', '', sub)); li.append(k, t); li.onpointerdown = e => { e.preventDefault(); f(); }; return li;
   })); mark();
 }
 function mark() { [...$('dqs').children].forEach((li, i) => li.setAttribute('aria-selected', i === guess)); guesses.length > 1 ? $('dq').setAttribute('aria-activedescendant', 'dg' + guess) : $('dq').removeAttribute('aria-activedescendant'); }
-let flashing = 0;
+// Where a question goes: to the account you chose, or to whoever does the job that the words are about.
+function aim(text) { const id = $('dqt').value; if (id !== 'auto') return { id }; const r = route(text); return { id: B.jobs[r.part.id], part: r.part, word: r.word }; }
+let flashing = 0, flying = false;
 async function send() {
-  const text = $('dq').value.trim(), id = $('dqt').value;
-  if (!text || !id) return;
+  const text = $('dq').value.trim(), { id, part } = aim(text);
+  if (!text || !id || flying) return;
+  // In the brain you first see the question travel to the part that gets it.
+  if (s.look.brain && !calmNow()) { $('dqs').hidden = true; seek([]); flying = true; B.sent = { id, part, t: performance.now() }; wake(); await new Promise(r => setTimeout(r, 950)); flying = false; if (!s.dash) return; }
   const m = await desk.ask(id, text);
   if (!m) return;
   // The page is open by now, so the title bar carries the message.
@@ -126,7 +130,7 @@ function setupDash() {
   setupBrain();
   $('dcr').onclick = () => $('dq').focus();
   $('dnd').ondblclick = e => { const n = e.target.closest('[data-node]'); if (n) desk.go(n.dataset.node); };
-  $('dq').oninput = () => suggest($('dq').value); $('dqt').onchange = () => { choose($('dqt').value); suggest($('dq').value); $('dq').focus(); };
+  $('dq').oninput = () => suggest($('dq').value); $('dqt').onchange = () => { if ($('dqt').value !== 'auto') choose($('dqt').value); suggest($('dq').value); $('dq').focus(); };
   $('dq').onkeydown = e => {
     if (e.key === 'Escape' && !$('dqs').hidden) { e.stopPropagation(); $('dqs').hidden = true; guess = 0; }
     if (/^Arrow(Up|Down)$/.test(e.key) && guesses.length > 1) { e.preventDefault(); $('dqs').hidden = false; guess = (guess + (e.key === 'ArrowDown' ? 1 : -1) + guesses.length) % guesses.length; mark(); }

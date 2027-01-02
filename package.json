@@ -36,6 +36,8 @@
       "face.js",
       "dash.js",
       "brain.js",
+      "brain3d.js",
+      "brain-mesh.js",
       "dash.css",
       "fan.html",
       "fan.css",

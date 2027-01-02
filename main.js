@@ -6,7 +6,7 @@ const fs = require('fs');
 const { pathToFileURL } = require('url');
 const crypto = require('crypto');
 const Talk = require('./talk');
-const { packSetup, unpackSetup, WALL, nextLive, cleanClips, tidyTitle, PANEL, hostOf, cleanSite, cleanLast, fanSpots, SERVICES, belongs, cleanIcon, isWeb, cleanAccount: clean, cleanBrief, mergeBrief, cleanLook, THEMES, findWho, label, reorder, grouped, cleanWidth, COLORS, PATTERNS, NARROW, SNAP } = require('./lib');
+const { cleanJobs, packSetup, unpackSetup, WALL, nextLive, cleanClips, tidyTitle, PANEL, hostOf, cleanSite, cleanLast, fanSpots, SERVICES, belongs, cleanIcon, isWeb, cleanAccount: clean, cleanBrief, mergeBrief, cleanLook, THEMES, findWho, label, reorder, grouped, cleanWidth, COLORS, PATTERNS, NARROW, SNAP } = require('./lib');
 
 // These can only be overridden when running from source, for tests.
 const fake = v => !app.isPackaged && process.env[v];
@@ -26,7 +26,7 @@ const FILE = () => path.join(app.getPath('userData'), 'accounts.json');
 let win, ui, fan, fanOpen = false, fx, pop, state, update = '', page = '', away = false; // page: '' shows the account, 'dash' the dashboard, 'set' the settings, 'talk' the Talk page
 const views = new Map(); // account id -> WebContentsView
 
-const first = () => ({ v: 2, accounts: [cleanAccount({ id: 'acc1' })], active: 'acc1', narrow: false, tuck: false, width: cleanWidth(), look: cleanLook(), talkOk: false, hush: [], icons: {} });
+const first = () => ({ v: 2, accounts: [cleanAccount({ id: 'acc1' })], active: 'acc1', narrow: false, tuck: false, width: cleanWidth(), look: cleanLook(), jobs: {}, talkOk: false, hush: [], icons: {} });
 const nameOf = id => { const i = state.accounts.findIndex(a => a.id === id); return i < 0 ? '' : label(state.accounts[i], i); };
 function load() {
   try {
@@ -36,7 +36,7 @@ function load() {
     if (!s.v) accounts = accounts.filter(a => fs.existsSync(path.join(app.getPath('userData'), 'Partitions', a.id))).map(a => ({ ...a, name: '' }));
     if (!accounts.length && !s.v) return first();
     accounts = grouped(accounts);
-    return { v: 2, accounts, active: accounts.some(a => a.id === s.active) ? s.active : accounts[0]?.id || '', narrow: !!s.narrow, tuck: !!s.tuck && accounts.length > 0, width: cleanWidth(s.width), look: cleanLook(s.look), talkOk: s.talkOk === true, hush: (Array.isArray(s.hush) ? s.hush : []).filter(h => /^[0-9a-f]{16}$/.test(h)).slice(-300), icons: Object.fromEntries(Object.entries(s.icons || {}).filter(([k]) => /^[a-z0-9.-]{1,120}$/.test(k)).slice(0, 60).map(([k, v]) => [k, cleanIcon(v)])), bounds: s.bounds };
+    return { v: 2, accounts, active: accounts.some(a => a.id === s.active) ? s.active : accounts[0]?.id || '', narrow: !!s.narrow, tuck: !!s.tuck && accounts.length > 0, width: cleanWidth(s.width), look: cleanLook(s.look), jobs: cleanJobs(s.jobs, accounts), talkOk: s.talkOk === true, hush: (Array.isArray(s.hush) ? s.hush : []).filter(h => /^[0-9a-f]{16}$/.test(h)).slice(-300), icons: Object.fromEntries(Object.entries(s.icons || {}).filter(([k]) => /^[a-z0-9.-]{1,120}$/.test(k)).slice(0, 60).map(([k, v]) => [k, cleanIcon(v)])), bounds: s.bounds };
   } catch (e) {
     if (e.code !== 'ENOENT') try { fs.copyFileSync(FILE(), FILE() + '.damaged'); } catch {}
     return first();
@@ -640,6 +640,7 @@ handle('toggle', toggle);
 handle('tuck', tuck);
 handle('fan', (open, focus) => spring(open, focus));
 handle('look', l => { state.look = cleanLook({ ...state.look, ...l }); glaze(); buttons(); save(); layout(); push(); });
+handle('job', (part, id) => { state.jobs = cleanJobs({ ...state.jobs, [part]: id }, state.accounts); save(); push(); });
 handle('dim', on => { dim = on === true; buttons(); });
 handle('width', (w, done) => {
   const narrow = !(w >= SNAP), changed = narrow !== state.narrow || (!narrow && cleanWidth(w) !== state.width);
