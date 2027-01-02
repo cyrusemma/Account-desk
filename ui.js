@@ -88,7 +88,7 @@ function draw() {
   for (const i of ['open', 'start', 'rel', 'slp']) $(i).disabled = !a;
   const v = a && o[a.id];
   $('msg').textContent = !a ? 'Add an account to begin.' : !v ? `${a.label} is asleep to save memory.` : v.error ? `${a.label} did not load: ${v.error}` : 'Opening…';
-  dashboard(); talkPage(); taskbar();
+  dashboard(); workPage(); talkPage(); taskbar();
   $('act').hidden = !a || (v && !v.error); $('act').textContent = v ? 'Try again' : 'Wake up';
 }
 // Clear glass. film is how much of the glass you see: clearness 0 is almost solid, 100 is almost nothing.

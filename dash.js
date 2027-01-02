@@ -127,7 +127,7 @@ async function send() {
 function note(m) { told = m; draw(); clearTimeout(flashing); flashing = setTimeout(() => { told = ''; draw(); }, 7000); }
 let told = '';
 function setupDash() {
-  setupBrain(); setupSpeak();
+  setupBrain(); setupSpeak(); setupWork();
   $('dcr').onclick = () => $('dq').focus();
   $('dnd').ondblclick = e => { const n = e.target.closest('[data-node]'); if (n) desk.go(n.dataset.node); };
   $('dq').oninput = () => suggest($('dq').value); $('dqt').onchange = () => { if ($('dqt').value !== 'auto') choose($('dqt').value); suggest($('dq').value); $('dq').focus(); };

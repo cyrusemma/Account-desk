@@ -154,3 +154,23 @@ jobs:
           $env:ELECTRON_RUN_AS_NODE = '1'; & $exe "$PWD/test/ears.js" hear "$PWD/model" "$PWD/ask.wav" (Join-Path (Split-Path $exe) 'resources/app.asar') 2>&1 | Select-String VOICE; Remove-Item Env:ELECTRON_RUN_AS_NODE
           $env:VOICE_MODEL = "$PWD/model"; $env:VOICE_WAV = "$PWD/ask.wav"; $env:VOICE_SAYS = 'birthday message'
           node test/voice.test.js; if ($LASTEXITCODE) { throw 'Speaking to the app failed' }
+
+  # The real Claude Code on Windows, inside the app's box, talking to a pretend Claude. No account and no key is used.
+  agent:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Installed the usual way
+        shell: pwsh
+        run: |
+          irm https://claude.ai/install.ps1 | iex
+          node test/worker.real.js; if ($LASTEXITCODE) { throw 'The agent did not stay in its box' }
+      - name: Installed with npm
+        shell: pwsh
+        run: |
+          Remove-Item "$env:USERPROFILE/.local/bin/claude.exe" -Force
+          npm i -g @anthropic-ai/claude-code; if ($LASTEXITCODE) { throw 'npm failed' }
+          node test/worker.real.js; if ($LASTEXITCODE) { throw 'The agent did not stay in its box' }

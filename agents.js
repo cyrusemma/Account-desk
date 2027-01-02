@@ -1,5 +1,5 @@
 // The job sheet of each agent: what it is for, what it can do, what it asks you first, and what it must not do.
-// These are written from the pages under "from". The agents do not work by themselves yet: this is what they will be built on.
+// These are written from the pages under "from". An agent with "works" can do a job by itself (see worker.js); the list names the only tools it gets.
 // part: the piece of the brain it lives in. words: which of your chats belong to it (without them, the words of its part are used).
 const AGENTS = [
   { id: 'main', part: 'route', name: 'Main agent', role: 'Listens to you, hands each job to the right agent, and brings the answers back.',
@@ -32,7 +32,7 @@ const AGENTS = [
     not: ['Send anything', 'Make up quotes, facts or reviews', 'Copy someone else’s text as yours'],
     knows: 'Write for the reader first. Short sentences, everyday words, the main point at the top, and one word for one thing.',
     from: [['Digital.gov: plain language', 'https://digital.gov/guides/plain-language/principles']] },
-  { id: 'study', part: 'study', name: 'Researcher', role: 'Finds things out and shows you where they came from.',
+  { id: 'study', part: 'study', works: ['WebSearch', 'WebFetch', 'Read', 'Glob', 'Grep', 'Write'], name: 'Researcher', role: 'Finds things out and shows you where they came from.',
     can: ['Search, read and compare sources', 'Trace a claim back to where it began', 'Explain a hard subject simply', 'Make study notes and questions'],
     ask: ['Before it pays for or signs in to a source', 'When the question could mean two things'],
     not: ['Give a source it did not read', 'Hide that sources disagree', 'Look up private details about people'],

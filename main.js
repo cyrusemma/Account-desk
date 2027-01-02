@@ -7,7 +7,7 @@ const { pathToFileURL } = require('url');
 const crypto = require('crypto');
 const Talk = require('./talk'), { voice } = require('./voice');
 const { cleanJobs, packSetup, unpackSetup, WALL, nextLive, cleanClips, tidyTitle, PANEL, hostOf, cleanSite, cleanLast, fanSpots, SERVICES, belongs, cleanIcon, isWeb, cleanAccount: clean, cleanBrief, mergeBrief, cleanLook, THEMES, findWho, label, reorder, grouped, cleanWidth, COLORS, PATTERNS, NARROW, SNAP } = require('./lib');
-const { AGENTS, cleanAgents } = require('./agents');
+const { AGENTS, NEVER, cleanAgents } = require('./agents'), { worker, findClaude, badFolder } = require('./worker'), { spawn, execFile } = require('child_process');
 
 // These can only be overridden when running from source, for tests.
 const fake = v => !app.isPackaged && process.env[v];
@@ -102,9 +102,9 @@ const calm = () => { if (soft) return true; try { return systemPreferences.getAn
 const spots = () => { const [w, h] = win.getContentSize(); return fanSpots(state.accounts.map(a => a.service), w, h - TOP); };
 function push() {
   if (!ui || ui.webContents.isDestroyed()) return;
-  const now = { ...state, skin: state.look.theme === 'air' ? 'glass' : state.look.theme, pane, bounds: undefined, version: app.getVersion(), update, dash: page === 'dash', set: page === 'set', talking: page === 'talk', talk, voice: ears?.now, hush: undefined, px: win && !win.isDestroyed() ? Math.max(1, Math.min(4, screen.getDisplayMatching(win.getBounds()).scaleFactor)) : 1, away, calm: calm(), accounts: state.accounts.map((a, i) => ({ ...a, label: label(a, i), kind: a.service === 'other' ? hostOf(a.site) : SERVICES[a.service].name, icon: state.icons[iconKey(a)] || '' })), services: Object.fromEntries(Object.entries(SERVICES).map(([k, v]) => [k, { name: v.name, code: v.code, icon: state.icons[k] || '' }])), icons: undefined, colors: COLORS, patterns: PATTERNS, open: state.accounts.filter(a => views.has(a.id)).map(a => ({ id: a.id, loading: views.get(a.id).webContents.isLoading(), error: views.get(a.id).failed || '' })), live: Object.fromEntries(live), fanOpen, fan: spots(), clips, clipsOpen, note: note && { ...note, text: note.text.trim().slice(0, 90) } };
+  const now = { ...state, skin: state.look.theme === 'air' ? 'glass' : state.look.theme, pane, bounds: undefined, version: app.getVersion(), update, dash: page === 'dash', set: page === 'set', talking: page === 'talk', talk, voice: ears?.now, work: crew && { ...crew.now, where: crew.now.phase ? crew.now.folder : workIn || workHome() }, hush: undefined, px: win && !win.isDestroyed() ? Math.max(1, Math.min(4, screen.getDisplayMatching(win.getBounds()).scaleFactor)) : 1, away, calm: calm(), accounts: state.accounts.map((a, i) => ({ ...a, label: label(a, i), kind: a.service === 'other' ? hostOf(a.site) : SERVICES[a.service].name, icon: state.icons[iconKey(a)] || '' })), services: Object.fromEntries(Object.entries(SERVICES).map(([k, v]) => [k, { name: v.name, code: v.code, icon: state.icons[k] || '' }])), icons: undefined, colors: COLORS, patterns: PATTERNS, open: state.accounts.filter(a => views.has(a.id)).map(a => ({ id: a.id, loading: views.get(a.id).webContents.isLoading(), error: views.get(a.id).failed || '' })), live: Object.fromEntries(live), fanOpen, fan: spots(), clips, clipsOpen, note: note && { ...note, text: note.text.trim().slice(0, 90) } };
   ui.webContents.send('state', now);
-  for (const v of [fan, pop]) if (!v.webContents.isDestroyed()) v.webContents.send('state', { ...now, talk: null });
+  for (const v of [fan, pop]) if (!v.webContents.isDestroyed()) v.webContents.send('state', { ...now, talk: null, work: null });
 }
 // When you switch accounts, the new page glides in from the right.
 let shift = 0, glide = null;
@@ -466,6 +466,32 @@ function hearing() {
   d.setPermissionRequestHandler((wc, perm, cb, x) => cb(own(wc) && perm === 'media' && (x.mediaTypes || []).every(t => t === 'audio'))); d.setPermissionCheckHandler((wc, perm, _o, x) => own(wc) && perm === 'media' && x.mediaType !== 'video');
   ears = voice({ dir: path.join(app.getPath('userData'), 'Voice'), from: fake('DESK_VOICE') || undefined, load: (u, o) => net.fetch(u, o), fork: () => utilityProcess.fork(path.join(__dirname, 'hear.js'), [], { serviceName: 'Account Desk voice' }), changed: push });
 }
+// An agent at work: your own installed Claude Code, started for one job (see worker.js). The app adds nothing to it and never touches its login.
+let crew = null, workIn = '', asked = '';
+const workHome = () => path.join(app.getPath('documents'), 'Account Desk', 'Researcher');
+function hire() {
+  const pretend = fake('DESK_CLAUDE'), exe = () => pretend ? 'node' : findClaude(), first = pretend ? [pretend] : [];
+  // Without the settings that only belong to this app's own engine.
+  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(ELECTRON_|CHROME_|NODE_OPTIONS$)/i.test(k)));
+  const o = { env, windowsHide: true, shell: false };
+  crew = worker({ key: () => ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'CLAUDE_CODE_USE_BEDROCK', 'CLAUDE_CODE_USE_VERTEX', 'CLAUDE_CODE_USE_FOUNDRY'].some(k => env[k]), never: NEVER, home: app.getPath('home'), changed: working, start: (a, x) => { const e = exe(); if (!e) throw new Error('gone'); return spawn(e, [...first, ...a], { ...o, ...x }); },
+    run: a => new Promise(ok => { const e = exe(); if (!e) return ok(''); execFile(e, [...first, ...a], { ...o, cwd: app.getPath('home'), timeout: 20000 }, (_e, out) => ok(String(out || ''))); }) });
+}
+// Something changed in the job. While you are in another program, Windows tells you when it waits for you or is finished.
+function working() {
+  if (!win || win.isDestroyed()) return;
+  const w = crew.now, at = w.phase + (w.ask?.id || ''), name = AGENTS.find(g => g.id === w.agent)?.name; push();
+  if (at === asked) return; asked = at; untell('work'); if (!away || !state.look.tell || !Notification.isSupported() || !['asking', 'done', 'trouble'].includes(w.phase)) return;
+  const n = new Notification({ title: w.phase === 'asking' ? `${name} needs your answer` : w.phase === 'done' ? `${name} is finished` : `${name} has stopped`, body: 'Click to open it in Account Desk.' });
+  n.on('click', () => { if (!win || win.isDestroyed()) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); if (page !== 'dash') dashboard(); ui.webContents.send('work'); }); n.on('close', () => { if (told.get('work') === n) told.delete('work'); }); told.set('work', n); n.show();
+}
+async function work(what, a, b) {
+  if (what === 'check') return crew.check(); if (what === 'stop') return crew.stop(); if (what === 'clear') return crew.clear(); if (what === 'more') return crew.more(a); if (what === 'reply') return crew.reply(a, b);
+  if (what === 'get') return void shell.openExternal('https://code.claude.com/docs/en/setup');
+  if (what === 'open') { const d = crew.now.folder; if (d && !badFolder(d, app.getPath('home'))) shell.openPath(d); return; }
+  if (what === 'folder') { const r = await dialog.showOpenDialog(win, { title: 'Choose the folder it may use', properties: ['openDirectory', 'createDirectory'] }); if (r.canceled || !r.filePaths[0]) return ''; const bad = badFolder(r.filePaths[0], app.getPath('home')); if (!bad) { workIn = r.filePaths[0]; push(); } return bad; }
+  if (what === 'begin') { const g = AGENTS.find(g => g.id === a); let d = workIn; if (!d) { d = workHome(); try { fs.mkdirSync(d, { recursive: true }); } catch { return 'The folder for its work could not be made. Choose one.'; } } return crew.begin(g, state.agents?.[a], b, d); }
+}
 // The newest answer in the chat that is open in an account, to read it to you. It is not kept.
 async function answer(id) { if (!acc(id) || acc(id).service === 'other') return ''; const p = await inPage(id, readerFor(id)); return p && !p.busy && !p.stop ? String(p.answer || '').slice(0, 6000) : ''; }
 // Talk: accounts pass answers to each other. The app types each message into the real chat and you press Enter there.
@@ -656,6 +682,7 @@ handle('job', (part, id) => { state.jobs = cleanJobs({ ...state.jobs, [part]: id
 // Your own lines on an agent's job sheet, and the pages it was written from. Only those pages can be opened this way.
 handle('agent', (id, lines) => { state.agents = cleanAgents({ ...state.agents, [id]: lines }); save(); push(); });
 handle('source', url => { if (AGENTS.some(g => g.from.some(f => f[1] === url))) shell.openExternal(url); });
+handle('work', work);
 handle('dim', on => { dim = on === true; buttons(); });
 handle('width', (w, done) => {
   const narrow = !(w >= SNAP), changed = narrow !== state.narrow || (!narrow && cleanWidth(w) !== state.width);
@@ -786,7 +813,7 @@ function create() {
   win.on('focus', () => { away = false; untell(state.active); readClip().then(t => { seen = t; }); push(); });
   win.on('close', () => { if (!win.isMaximized() && !win.isMinimized()) state.bounds = win.getBounds(); save(); });
   clearInterval(lookTimer); lookTimer = setInterval(lookAround, 2000); clearInterval(restTimer); restTimer = setInterval(rest, NAP);
-  win.on('closed', () => { clearInterval(lookTimer); clearInterval(restTimer); clearTimeout(blinks); blinks = null; faces = null; clearInterval(talkTimer); talkRun++; talk = null; clearInterval(glide); clearInterval(watch); clearTimeout(hiding); clearTimeout(swooshTimer); fan.webContents.close(); fx.webContents.close(); clearTimeout(noteTimer); pop.webContents.close(); for (const v of views.values()) v.webContents.close(); views.clear(); ui.webContents.close(); win = null; });
+  win.on('closed', () => { clearInterval(lookTimer); clearInterval(restTimer); clearTimeout(blinks); blinks = null; faces = null; clearInterval(talkTimer); talkRun++; talk = null; crew?.end(); clearInterval(glide); clearInterval(watch); clearTimeout(hiding); clearTimeout(swooshTimer); fan.webContents.close(); fx.webContents.close(); clearTimeout(noteTimer); pop.webContents.close(); for (const v of views.values()) v.webContents.close(); views.clear(); ui.webContents.close(); win = null; });
   layout();
   if (state.active) go(state.active);
 }
@@ -796,7 +823,7 @@ app.setAppUserModelId('desk.account.app');
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
-  app.whenReady().then(() => { state = load(); hearing(); loadClips(); menu(); create(); watchUpdates(); app.on('activate', () => { if (!win) create(); }); });
-  app.on('will-quit', () => ears?.end());
+  app.whenReady().then(() => { state = load(); hearing(); hire(); loadClips(); menu(); create(); watchUpdates(); app.on('activate', () => { if (!win) create(); }); });
+  app.on('will-quit', () => { ears?.end(); crew?.end(); });
   app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
 }

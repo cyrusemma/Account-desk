@@ -7,7 +7,7 @@
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "test": "node test/app.test.js && node test/talk.test.js && node test/icon.test.js && node test/extras.test.js && node test/brain.test.js && node test/voice.test.js",
+    "test": "node test/app.test.js && node test/talk.test.js && node test/icon.test.js && node test/extras.test.js && node test/brain.test.js && node test/voice.test.js && node test/worker.test.js",
     "pack": "electron-builder --win --publish never"
   },
   "devDependencies": {
@@ -41,6 +41,8 @@
       "speak.js",
       "brain.js",
       "agents.js",
+      "worker.js",
+      "workpage.js",
       "brain3d.js",
       "brain-mesh.js",
       "dash.css",
