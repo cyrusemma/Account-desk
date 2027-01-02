@@ -71,6 +71,10 @@ One of your accounts does each job, and the part takes that account's colour. Cl
 
 Inside are your accounts, folders and chats. Chats about the same thing are joined, even across Claude, ChatGPT and Gemini. Click a chat to open it, or a white circle to see everything about that topic. The bright lights that travel are real: an account is writing, Talk is carrying an answer across, or your question is on its way. Only the titles of your chats are used. Nothing is drawn while you are not looking, and with animations off it stays still. A computer without 3D graphics shows the same brain as dots.
 
+**Talk to it.** Press the microphone beside the question box, or Ctrl+Shift+M from anywhere in the app, and speak. When you pause, your words appear, the brain shows which part gets them, and they are typed into that account. You press Enter to send. When the answer is complete, the app reads the start of it to you (you can turn that off in Settings). You can also say "What's going on?", "Open Work", "Ask Work to write a poem" or "Stop".
+
+The first time, it asks to download 124 MB, once. After that it understands you without internet. Your voice never leaves your computer and is never saved. It understands English, and like all such programs it mishears sometimes, so read the words before you press Enter.
+
 **Settings, Accounts** is where you rename, reorder, recolour, give an icon or picture to, and remove accounts. A right-click on an account in the sidebar goes straight there.
 
 The dashboard reads the titles already listed in the side menu of pages you open, and keeps them only on your computer.

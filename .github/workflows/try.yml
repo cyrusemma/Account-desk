@@ -125,3 +125,32 @@ jobs:
           foreach ($k in @(0x5B, 0), @(0x4E, 0), @(0x4E, 2), @(0x5B, 2)) { [W.K]::keybd_event($k[0], 0, $k[1], [IntPtr]::Zero) }
           Start-Sleep 3; Picture 'toast2' $false
           $t.WaitForExit(40000) | Out-Null
+
+  # Voice on real Windows: the real download, and a question spoken by Windows itself, understood by the installed app's own code.
+  voice:
+    needs: installer
+    runs-on: windows-latest
+    timeout-minutes: 12
+    env:
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: |
+          npm ci
+          npm i --no-save playwright@1.63.0
+      - uses: actions/download-artifact@v4
+        with: { name: Account-Desk-test-installer, path: new }
+      - name: Speak to it
+        shell: pwsh
+        run: |
+          node test/ears.js get "$PWD/model"; if ($LASTEXITCODE) { throw 'The download failed' }
+          Add-Type -AssemblyName System.Speech
+          $f = New-Object System.Speech.AudioFormat.SpeechAudioFormatInfo 16000, Sixteen, Mono
+          $v = New-Object System.Speech.Synthesis.SpeechSynthesizer; $v.SetOutputToWaveFile("$PWD/ask.wav", $f); $v.Speak('Write a birthday message for my sister.'); $v.Dispose()
+          Start-Process 'new/Account-Desk-Setup.exe' -ArgumentList '/S' -Wait; Stop-Process -Name 'Account Desk' -Force -ErrorAction SilentlyContinue
+          $exe = (Get-ChildItem "$env:LOCALAPPDATA/Programs" -Recurse -Filter 'Account Desk.exe' | Select-Object -First 1).FullName
+          $env:ELECTRON_RUN_AS_NODE = '1'; & $exe "$PWD/test/ears.js" hear "$PWD/model" "$PWD/ask.wav" (Join-Path (Split-Path $exe) 'resources/app.asar') 2>&1 | Select-String VOICE; Remove-Item Env:ELECTRON_RUN_AS_NODE
+          $env:VOICE_MODEL = "$PWD/model"; $env:VOICE_WAV = "$PWD/ask.wav"; $env:VOICE_SAYS = 'birthday message'
+          node test/voice.test.js; if ($LASTEXITCODE) { throw 'Speaking to the app failed' }
