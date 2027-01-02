@@ -55,7 +55,7 @@ One idea holds it together: every account gets its own Electron *session partiti
 
 The **Dashboard** button (Ctrl+0) puts every account around a core on one screen, with the newest activity on the left and the chosen account on the right: your note, recent chats, Claude Code sessions and projects. Click an account to look at it, double-click to open it. Type in the box to find a chat, or to ask an account something: the app opens a new chat there and types your question in, and you press Enter to send it.
 
-Press **Brain** at the top of the dashboard to see everything as a 3D brain that floats and slowly turns. Drag to turn it, hold Shift (or the right button) and drag to move it, and scroll to zoom. The shape is a real human brain with its real parts, and each part has a job:
+Press **Brain** at the top of the dashboard to see everything as a hologram: a 3D brain of light that you can see through, floating and slowly turning. Drag to turn it, hold Shift (or the right button) and drag to move it, and scroll to zoom. The shape is a real human brain with its real parts, and each part has a job:
 
 | Part | Job | For |
 |---|---|---|
@@ -69,7 +69,7 @@ Press **Brain** at the top of the dashboard to see everything as a 3D brain that
 
 One of your accounts does each job, and the part takes that account's colour. Click a part to read about it or to choose another account for it. Type a question with **Ask the brain** chosen, and the part that fits lights up, with the word that decided it. The question is typed into that account and you press Enter, as always. The choice is made on your computer from the words alone.
 
-Inside are your accounts, folders and chats. Chats about the same thing are joined, even across Claude, ChatGPT and Gemini. Click a chat to open it, or a white circle to see everything about that topic. The bright lights that travel are real: an account is writing, Talk is carrying an answer across, or your question is on its way. Only the titles of your chats are used. Nothing is drawn while you are not looking, and with animations off it stays still. A computer without 3D graphics shows the same brain as dots.
+Inside are your accounts, folders and chats. Chats about the same thing are joined, even across Claude, ChatGPT and Gemini. Click a chat to open it, or a white circle to see everything about that topic. Light runs softly along the channels all the time, and brighter in the part whose account is writing. The big white lights are real messages: an account is writing, Talk is carrying an answer across, or your question is on its way. Only the titles of your chats are used. Nothing is drawn while you are not looking, and with animations off it stays still. A computer without 3D graphics shows the same brain as dots.
 
 **Talk to it.** Press the microphone beside the question box, or Ctrl+Shift+M from anywhere in the app, and speak. When you pause, your words appear, the brain shows which part gets them, and they are typed into that account. You press Enter to send. When the answer is complete, the app reads the start of it to you (you can turn that off in Settings). You can also say "What's going on?", "Open Work", "Ask Work to write a poem" or "Stop".
 
